@@ -1,0 +1,2546 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Método M.A.P.A — OAB 1ª Fase</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/recharts@2.5.0/umd/Recharts.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    *{box-sizing:border-box;}body{margin:0;padding:0;}
+    input[type=range]{cursor:pointer;}
+    ::-webkit-scrollbar{width:6px;}
+    ::-webkit-scrollbar-thumb{background:#c7c7c7;border-radius:3px;}
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+var SB_URL = 'https://dgqkzxchedeuezdaarjm.supabase.co';
+var SB_KEY = 'sb_publishable_hK-JCAEvm9QLKD1XdCkF4Q_lw_WKWKA';
+var _sb = window.supabase.createClient(SB_URL, SB_KEY);
+window.storage = {
+  get: async function(k) {
+    try {
+      var u=await _sb.auth.getUser();
+      if(!u.data||!u.data.user)return null;
+      var r=await _sb.from('user_data').select('value').eq('user_id',u.data.user.id).eq('key',k).maybeSingle();
+      return r.data?{value:r.data.value}:null;
+    } catch(e){return null;}
+  },
+  set: async function(k,v) {
+    try { var u=await _sb.auth.getUser(); if(!u.data||!u.data.user)return null; await _sb.from('user_data').upsert({user_id:u.data.user.id,key:k,value:String(v)},{onConflict:'user_id,key'}); return{key:k,value:v}; } catch(e){return null;}
+  }
+};
+var useState=React.useState, useEffect=React.useEffect, useMemo=React.useMemo;
+
+// Recharts com proteção contra falha de carregamento
+var _RC = (typeof Recharts !== 'undefined') ? Recharts : {};
+var ResponsiveContainer = _RC.ResponsiveContainer || function(p){return p.children;};
+var BarChart   = _RC.BarChart   || function(){return null;};
+var Bar        = _RC.Bar        || function(){return null;};
+var XAxis      = _RC.XAxis      || function(){return null;};
+var YAxis      = _RC.YAxis      || function(){return null;};
+var CartesianGrid = _RC.CartesianGrid || function(){return null;};
+var Tooltip    = _RC.Tooltip    || function(){return null;};
+var Cell       = _RC.Cell       || function(){return null;};
+</script>
+<script type="text/babel" data-presets="react">
+// ── IDENTIDADE DA MARCA ──────────────────────────────────────
+const APP_NAME       = "Método M.A.P.A";
+const APP_SHORT_NAME = "MAPA";
+const APP_SLOGAN     = "Pare de estudar perdido. Siga o MAPA.";
+const APP_ICON       = "🗺️";
+
+// ═══════════════════════════════════════════════════════
+// COMPONENTES FORA DO APP (referências estáveis)
+// ═══════════════════════════════════════════════════════
+
+const Card = ({children,className=""}) => <div className={`bg-white rounded-2xl shadow-sm border border-gray-100 ${className}`}>{children}</div>;
+
+const PBar = ({pct,color="#0f2744",h="h-2"}) => (
+  <div className={`w-full bg-gray-100 rounded-full ${h} overflow-hidden`}>
+    <div className={`${h} rounded-full transition-all duration-500`} style={{width:`${Math.min(pct,100)}%`,background:color}}/>
+  </div>
+);
+
+const MCard = ({m, doneE, doneEx, doneR={}, toggleE, toggleEx, toggleR=()=>{}}) => {
+  const topId = m.topico_id || m.id;
+  const done = m.tipo==="Estudo" ? !!doneE[topId] : m.tipo==="Revisão" ? !!doneR[topId] : !!doneEx[topId];
+  const toggle = () => {
+    if(m.tipo==="Estudo") toggleE(topId);
+    else if(m.tipo==="Revisão") toggleR(topId);
+    else toggleEx(topId);
+  };
+  const ds = (() => { const h=new Date(); return String(h.getDate()).padStart(2,"0")+"/"+String(h.getMonth()+1).padStart(2,"0"); })();
+  return (
+    <div style={{background:"white",borderRadius:16,boxShadow:"0 2px 12px rgba(0,0,0,0.08)",marginBottom:16,overflow:"hidden",border:done?"2px solid #10b981":"2px solid #e5e7eb"}}>
+      <div style={{height:4,background:done?"#10b981":m.cor}}/>
+      <div style={{padding:16}}>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:8}}>
+          <span style={{background:m.cor,color:"white",padding:"3px 10px",borderRadius:20,fontSize:11,fontFamily:"sans-serif",fontWeight:700}}>
+            {m.tipo==="Estudo"?"📚 Estudo":m.tipo==="Revisão"?"🔁 Revisão":m.tipo==="Questões"?"✏️ Questões":"✏️ Exercício"}
+          </span>
+          <span style={{color:"#94a3b8",fontSize:11,fontFamily:"sans-serif"}}>📅 {ds}</span>
+        </div>
+        <p style={{fontFamily:"Georgia,serif",fontWeight:700,fontSize:15,color:done?"#94a3b8":"#1e293b",textDecoration:done?"line-through":"none",margin:"0 0 4px"}}>
+          {m.tipo} de {m.disc}
+        </p>
+        <p style={{fontFamily:"sans-serif",fontSize:13,color:"#475569",margin:"0 0 2px"}}>🎯 {m.n}</p>
+        <p style={{fontFamily:"sans-serif",fontSize:11,color:"#94a3b8",margin:"0 0 12px"}}>⏱ {Math.round(m.h*60)} minutos</p>
+        <button onClick={toggle} style={{width:"100%",padding:"12px 16px",borderRadius:10,cursor:"pointer",display:"flex",alignItems:"center",gap:10,marginBottom:done?0:12,border:"2px solid #10b981",background:done?"#10b981":"#f0fdf4"}}>
+          <span style={{width:22,height:22,borderRadius:"50%",flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center",fontWeight:700,fontSize:13,background:done?"white":"transparent",color:"#10b981",border:"2px solid #10b981"}}>
+            {done?"✓":""}
+          </span>
+          <span style={{fontFamily:"sans-serif",fontSize:13,fontWeight:600,color:done?"white":"#059669",textDecoration:done?"line-through":"none"}}>
+            {done?"✅ Missão concluída!":"Clique aqui se você completou esta missão"}
+          </span>
+        </button>
+        {!done&&(
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+            <a href={yt(m.disc,m.n)} target="_blank" rel="noopener noreferrer"
+               style={{background:"#cc0000",color:"white",padding:"8px 14px",borderRadius:8,fontFamily:"sans-serif",fontSize:12,fontWeight:700,textDecoration:"none"}}>
+              ▶ Assistir CEISC
+            </a>
+            {(m.tipo==="Exercício"||m.tipo==="Questões")&&(
+              <a href={qcTopico(m.n)} target="_blank" rel="noopener noreferrer"
+                 style={{background:"#1a5276",color:"white",padding:"8px 14px",borderRadius:8,fontFamily:"sans-serif",fontSize:12,fontWeight:700,textDecoration:"none"}}>
+                📝 Questões: {m.n.split("—")[0].trim().substring(0,22)}{m.n.length>25?"...":""}
+              </a>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const SimIAQ = ({acertos}) => {
+  if (acertos === "" || acertos === undefined || acertos === null) return null;
+  const iaq = Math.round(Number(acertos)/20*100);
+  const cor = iaq>=70?"#059669":iaq>=50?"#d97706":"#dc2626";
+  return <p style={{textAlign:"center",fontFamily:"sans-serif",fontWeight:700,fontSize:22,color:cor,margin:"8px 0"}}>{iaq>=70?"🎉":iaq>=50?"💪":"📖"} IAQ: {iaq}%</p>;
+};
+
+// ── Helper: verificar se missão foi concluída (todos os tipos) ──
+const isMissionDone = (m, doneE, doneEx, doneR={}) => {
+  const id = m.topico_id || m.id;
+  if(m.tipo==="Estudo")   return !!doneE[id];
+  if(m.tipo==="Questões") return !!doneEx[id];
+  if(m.tipo==="Exercício")return !!doneEx[id];
+  if(m.tipo==="Revisão")  return !!(doneR[id]||doneEx[id]);
+  return false;
+};
+
+const MissoesHeader = ({planName, missoesHoje, doneE, doneEx, doneR={}, setAba}) => {
+  const total = missoesHoje.length;
+  const feitas = missoesHoje.filter(m => isMissionDone(m,doneE,doneEx,doneR)).length;
+  const pct = total>0 ? Math.round(feitas/total*100) : 0;
+  return (
+    <div style={{borderRadius:16,overflow:"hidden",marginBottom:16,boxShadow:"0 4px 20px rgba(0,0,0,0.2)"}}>
+      <div style={{background:"linear-gradient(135deg,#0f2744,#1e4080)",padding:20,color:"white"}}>
+        <p style={{fontFamily:"sans-serif",color:"#93c5fd",fontSize:12,margin:"0 0 4px"}}>Missão dada é missão cumprida.</p>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:10}}>
+          <div>
+            <p style={{fontFamily:"sans-serif",fontWeight:700,margin:0,fontSize:16}}>🎯 Missões de hoje</p>
+            <p style={{fontFamily:"sans-serif",fontSize:12,color:"#93c5fd",margin:0}}>{planName} · {feitas}/{total} concluídas</p>
+          </div>
+          <span style={{fontFamily:"sans-serif",fontWeight:700,fontSize:32,color:"#fbbf24"}}>{pct}%</span>
+        </div>
+        <div style={{background:"rgba(0,0,0,0.3)",borderRadius:99,height:14,overflow:"hidden"}}>
+          <div style={{height:14,borderRadius:99,background:"linear-gradient(90deg,#3b82f6,#1d4ed8)",width:Math.max(pct,3)+"%",display:"flex",alignItems:"center",justifyContent:"flex-end",paddingRight:6,transition:"width .5s"}}>
+            {pct>15&&<span style={{color:"white",fontSize:10,fontFamily:"sans-serif",fontWeight:700}}>{pct}%</span>}
+          </div>
+        </div>
+      </div>
+      {pct===100&&(
+        <div style={{background:"#059669",padding:"10px 16px",textAlign:"center"}}>
+          <button onClick={()=>setAba("missoes-semana")} style={{background:"transparent",border:"none",color:"white",fontFamily:"sans-serif",fontSize:13,cursor:"pointer",textDecoration:"underline"}}>
+            clique aqui para ver as missões dos próximos dias →
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const TodosConcluidosMsg = ({missoesHoje, doneE, doneEx, doneR={}, setAba}) => {
+  const todas = missoesHoje.length > 0 && missoesHoje.every(m => isMissionDone(m,doneE,doneEx,doneR));
+  if (!todas) return null;
+  return (
+    <div style={{background:"linear-gradient(135deg,#059669,#047857)",borderRadius:16,padding:24,textAlign:"center",marginBottom:16}}>
+      <div style={{fontSize:40,marginBottom:8}}>🎉</div>
+      <p style={{color:"white",fontFamily:"sans-serif",fontWeight:700,fontSize:18,margin:"0 0 4px"}}>Tarefas concluídas!</p>
+      <p style={{color:"#a7f3d0",fontFamily:"sans-serif",fontSize:13,margin:"0 0 14px"}}>Volte amanhã para as próximas missões! 💪</p>
+      <button onClick={()=>setAba("missoes-semana")} style={{background:"white",color:"#059669",border:"none",borderRadius:10,padding:"10px 20px",fontFamily:"sans-serif",fontWeight:700,fontSize:13,cursor:"pointer"}}>
+        📅 Ver calendário →
+      </button>
+    </div>
+  );
+};
+
+// ── Calendário de Missões ──────────────────────────────────────
+const MESES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+const DIAS_CAL = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+
+function CalendarioMissoes({active, disponib, doneE, doneEx, studyLog, gerarMissoesDia: gerarMissoesExterna, dataInicio, dataFim, planoDias: planoDiasExt}) {
+  const [mesOff, setMesOff] = React.useState(0);
+  const [diaSel, setDiaSel] = React.useState(null);
+  const [visao, setVisao] = React.useState("mensal");
+
+  const hoje = new Date();
+  const hojeKey = hoje.toISOString().split("T")[0];
+  const diasKeys = ["dom","seg","ter","qua","qui","sex","sab"];
+
+  const dtInicio = dataInicio ? new Date(dataInicio+"T00:00:00") : new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+  const dtFim    = dataFim    ? new Date(dataFim+"T23:59:59")    : new Date(hoje.getFullYear(), hoje.getMonth()+6, 0);
+
+  const mesInicioOff = (dtInicio.getFullYear()-hoje.getFullYear())*12 + (dtInicio.getMonth()-hoje.getMonth());
+  const mesFimOff    = (dtFim.getFullYear()   -hoje.getFullYear())*12 + (dtFim.getMonth()   -hoje.getMonth());
+
+  const podePrev = mesOff > mesInicioOff;
+  const podeProx = mesOff < mesFimOff;
+
+  const targetDate = new Date(hoje.getFullYear(), hoje.getMonth()+mesOff, 1);
+  const ano = targetDate.getFullYear();
+  const mes = targetDate.getMonth();
+  const primeiroDia = new Date(ano, mes, 1).getDay();
+  const diasNoMes = new Date(ano, mes+1, 0).getDate();
+  const isUltimoMes = mesOff === mesFimOff;
+
+  // Função para obter missões de um dia (usa planoDias externo se disponível)
+  const getMissoesDia = React.useCallback((dk, date) => {
+    if(dataFim && date > dtFim) return null; // null = fora do cronograma
+    if(planoDiasExt) return planoDiasExt[dk] ?? [];
+    if(gerarMissoesExterna) {
+      const offset = Math.round((date - new Date(hojeKey)) / 86400000);
+      if(offset < 0) return [];
+      return gerarMissoesExterna(offset);
+    }
+    return [];
+  }, [planoDiasExt, gerarMissoesExterna, dtFim, dataFim, hojeKey]);
+
+  const planMes = React.useMemo(() => {
+    const plan = {};
+    for (let d=1; d<=diasNoMes; d++) {
+      const date = new Date(ano, mes, d);
+      const dk = date.toISOString().split("T")[0];
+      const dow = diasKeys[date.getDay()];
+      const horas = disponib[dow] || 0;
+      const missions = getMissoesDia(dk, date); // null = fora, [] = descanso/sem missões
+      const logged = studyLog.filter(l=>l.date===dk).reduce((a,l)=>a+Number(l.horas),0);
+      plan[dk] = {missions, horas, logged, date, foraDoCronograma: missions === null};
+    }
+    return plan;
+  }, [ano, mes, diasNoMes, diasKeys, disponib, getMissoesDia, studyLog]);
+
+  // Stats — apenas dias DENTRO do cronograma
+  const statsM = React.useMemo(()=>{
+    const vals = Object.values(planMes).filter(v=>!v.foraDoCronograma);
+    return {
+      totalMissoes:    vals.reduce((a,v)=>a+(v.missions?.length||0),0),
+      diasEstudo:      vals.filter(v=>v.horas>0 && v.missions?.length>0).length,
+      horasPrevistas:  vals.filter(v=>!v.foraDoCronograma&&v.missions?.length>0).reduce((a,v)=>a+(v.missions||[]).reduce((b,m)=>b+m.h,0),0),
+      horasRegistradas:vals.reduce((a,v)=>a+v.logged,0),
+      diasComLog:      vals.filter(v=>v.logged>0).length,
+    };
+  },[planMes]);
+
+  // Visão semanal: semana atual
+  const semanaAtual = React.useMemo(()=>{
+    const base = new Date(hoje);
+    base.setDate(base.getDate() - base.getDay()); // domingo da semana
+    return Array.from({length:7},(_,i)=>{
+      const d = new Date(base); d.setDate(base.getDate()+i);
+      const dk = d.toISOString().split("T")[0];
+      return {dk, d, info: planMes[dk]||{missions:[],horas:0,logged:0}};
+    });
+  },[planMes]);
+
+  const sf={fontFamily:"sans-serif"};
+  const diaInfo = diaSel ? planMes[diaSel] : null;
+
+  return(
+    <div style={{maxWidth:900,margin:"0 auto"}}>
+      {/* Header */}
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:20,flexWrap:"wrap",gap:12}}>
+        <div>
+          <h2 style={{...sf,fontWeight:800,fontSize:20,color:"#0f172a",margin:"0 0 2px"}}>🗓️ Calendário de Estudos</h2>
+          <p style={{...sf,color:"#94a3b8",fontSize:13,margin:0}}>{MESES[mes]} {ano}</p>
+          {isUltimoMes&&<p style={{...sf,fontSize:11,color:"#6366f1",fontWeight:600,marginTop:2}}>📌 Cronograma previsto até {dataFim||"—"}</p>}
+        </div>
+        <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
+          {/* Toggle visão */}
+          <div style={{background:"#f1f5f9",borderRadius:10,padding:3,display:"flex"}}>
+            {[["mensal","📅 Mensal"],["semanal","📊 Semanal"]].map(([v,l])=>(
+              <button key={v} onClick={()=>setVisao(v)} style={{...sf,padding:"6px 12px",border:"none",borderRadius:8,cursor:"pointer",fontSize:12,fontWeight:600,
+                background:visao===v?"white":"transparent",color:visao===v?"#0f172a":"#94a3b8",
+                boxShadow:visao===v?"0 1px 4px rgba(0,0,0,.1)":"none",transition:"all .15s"}}>{l}</button>
+            ))}
+          </div>
+          <button onClick={()=>{ if(podePrev) setMesOff(m=>m-1); }} disabled={!podePrev}
+            style={{...sf,background:podePrev?"#f1f5f9":"#e2e8f0",color:podePrev?"#374151":"#cbd5e1",border:"none",borderRadius:8,padding:"8px 14px",cursor:podePrev?"pointer":"not-allowed",fontSize:13,fontWeight:600}}>←</button>
+          {mesOff!==0&&<button onClick={()=>setMesOff(0)} style={{...sf,background:"#6366f1",color:"white",border:"none",borderRadius:8,padding:"8px 12px",cursor:"pointer",fontSize:12,fontWeight:700}}>Hoje</button>}
+          <button onClick={()=>{ if(podeProx) setMesOff(m=>m+1); }} disabled={!podeProx}
+            style={{...sf,background:podeProx?"#f1f5f9":"#e2e8f0",color:podeProx?"#374151":"#cbd5e1",border:"none",borderRadius:8,padding:"8px 14px",cursor:podeProx?"pointer":"not-allowed",fontSize:13,fontWeight:600}}>→</button>
+        </div>
+      </div>
+
+      {/* Cards de resumo */}
+      <div style={{display:"grid",gridTemplateColumns:"repeat(5,1fr)",gap:12,marginBottom:20}}>
+        {[
+          {label:"Missões",value:statsM.totalMissoes,cor:"#6366f1",icon:"🎯"},
+          {label:"Dias de estudo",value:statsM.diasEstudo,cor:"#059669",icon:"📅"},
+          {label:"Horas previstas",value:`${statsM.horasPrevistas}h`,cor:"#0891b2",icon:"⏱️"},
+          {label:"Horas registradas",value:`${statsM.horasRegistradas.toFixed(1)}h`,cor:"#d97706",icon:"✅"},
+          {label:"Dias estudados",value:statsM.diasComLog,cor:"#7c3aed",icon:"🔥"},
+        ].map(s=>(
+          <div key={s.label} style={{background:"white",borderRadius:14,padding:"14px 16px",boxShadow:"0 1px 10px rgba(0,0,0,0.06)",borderTop:`3px solid ${s.cor}`}}>
+            <div style={{fontSize:18,marginBottom:4}}>{s.icon}</div>
+            <div style={{...sf,fontSize:22,fontWeight:800,color:s.cor}}>{s.value}</div>
+            <div style={{...sf,fontSize:11,color:"#94a3b8",marginTop:2}}>{s.label}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Legenda */}
+      <div style={{display:"flex",gap:16,marginBottom:16,flexWrap:"wrap"}}>
+        {[["#059669","Estudo registrado"],["#6366f1","Missões pendentes"],["#f1f5f9","Descanso"],["#fef3c7","Hoje"]].map(([cor,label])=>(
+          <div key={label} style={{display:"flex",alignItems:"center",gap:6,...sf,fontSize:12,color:"#64748b"}}>
+            <div style={{width:10,height:10,borderRadius:3,background:cor,border:"1.5px solid #e2e8f0"}}/>
+            {label}
+          </div>
+        ))}
+      </div>
+
+      {/* VISÃO SEMANAL */}
+      {visao==="semanal"&&(
+        <div style={{background:"white",borderRadius:20,boxShadow:"0 2px 16px rgba(0,0,0,0.07)",overflow:"hidden",marginBottom:20}}>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)"}}>
+            {semanaAtual.map(({dk,d,info})=>{
+              const isHoje=dk===hojeKey;
+              const isSel=dk===diaSel;
+              const hasMiss=info.missions.length>0;
+              return(
+                <div key={dk} onClick={()=>setDiaSel(isSel?null:dk)}
+                  style={{padding:14,borderRight:"1px solid #f1f5f9",cursor:"pointer",
+                    background:isSel?"#eff0ff":isHoje?"#fefce8":"white",
+                    borderBottom:isSel?"3px solid #6366f1":isHoje?"3px solid #f59e0b":"3px solid transparent",
+                    transition:"all .15s"}}>
+                  <div style={{...sf,fontSize:11,color:"#94a3b8",fontWeight:600,textTransform:"uppercase",letterSpacing:.5}}>{["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"][d.getDay()]}</div>
+                  <div style={{width:32,height:32,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",
+                    background:isHoje?"#f59e0b":isSel?"#6366f1":"transparent",
+                    color:isHoje||isSel?"white":"#374151",...sf,fontWeight:700,fontSize:15,margin:"6px 0"}}>
+                    {d.getDate()}
+                  </div>
+                  {info.horas===0?<div style={{fontSize:14,opacity:.4}}>😴</div>:(
+                    <>
+                      <div style={{...sf,fontSize:11,color:"#6366f1",fontWeight:600}}>{info.missions.length} missões</div>
+                      <div style={{...sf,fontSize:10,color:"#94a3b8"}}>{info.horas}h</div>
+                      {info.logged>0&&<div style={{...sf,fontSize:10,color:"#059669",fontWeight:600}}>✓ {info.logged.toFixed(1)}h</div>}
+                      <div style={{display:"flex",gap:2,marginTop:4,flexWrap:"wrap"}}>
+                        {info.missions.slice(0,3).map((m,mi)=>(
+                          <div key={mi} style={{width:8,height:8,borderRadius:"50%",background:m.cor}}/>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* VISÃO MENSAL */}
+      {visao==="mensal"&&(
+        <div style={{background:"white",borderRadius:20,boxShadow:"0 2px 16px rgba(0,0,0,0.07)",overflow:"hidden",marginBottom:20}}>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",background:"#0f172a"}}>
+            {DIAS_CAL.map(d=>(
+              <div key={d} style={{...sf,textAlign:"center",padding:"12px 4px",color:"#93c5fd",fontSize:11,fontWeight:700,letterSpacing:.5}}>{d}</div>
+            ))}
+          </div>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)"}}>
+            {Array.from({length:primeiroDia},(_,i)=>(
+              <div key={"e"+i} style={{minHeight:80,borderRight:"1px solid #f8fafc",borderBottom:"1px solid #f8fafc",background:"#fafafa"}}/>
+            ))}
+            {Array.from({length:diasNoMes},(_,i)=>{
+              const dia=i+1;
+              const date=new Date(ano,mes,dia);
+              const dk=date.toISOString().split("T")[0];
+              const info=planMes[dk]||{missions:[],horas:0,logged:0,foraDoCronograma:false};
+              const isHoje=dk===hojeKey;
+              const isPast=date<new Date(hojeKey);
+              const isSel=dk===diaSel;
+              const foraDoPlano=info.foraDoCronograma;
+              const hasMiss=!foraDoPlano&&(info.missions||[]).length>0;
+              const hasLog=info.logged>0;
+              const isDescanso=!foraDoPlano&&info.horas===0;
+
+              let bg="white";
+              if(foraDoPlano)bg="#f8fafc";
+              else if(isDescanso&&!isPast)bg="#fafafa";
+              if(hasLog)bg="#f0fdf4";
+              if(isHoje)bg="#fefce8";
+              if(isSel)bg="#eff0ff";
+
+              return(
+                <div key={dk} onClick={()=>!foraDoPlano&&setDiaSel(isSel?null:dk)}
+                  style={{minHeight:80,borderRight:"1px solid #f8fafc",borderBottom:"1px solid #f8fafc",
+                    background:bg,cursor:foraDoPlano?"not-allowed":hasMiss||hasLog?"pointer":"default",
+                    position:"relative",padding:"6px 4px",opacity:foraDoPlano?.4:1,
+                    outline:isSel?"2px solid #6366f1":isHoje?"2px solid #f59e0b":"none",
+                    outlineOffset:-2,transition:"background .15s"}}>
+                  <div style={{width:26,height:26,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",
+                    background:isHoje?"#f59e0b":isSel?"#6366f1":"transparent",
+                    color:isHoje||isSel?"white":isPast||foraDoPlano?"#cbd5e1":"#374151",
+                    ...sf,fontWeight:isHoje||isSel?700:500,fontSize:12,marginBottom:3}}>
+                    {dia}
+                  </div>
+                  {foraDoPlano&&<div style={{fontSize:9,...sf,color:"#cbd5e1",textAlign:"center"}}>—</div>}
+                  {!foraDoPlano&&hasMiss&&!isPast&&(
+                    <div style={{display:"flex",flexWrap:"wrap",gap:2,marginBottom:2}}>
+                      {info.missions.slice(0,3).map((m,mi)=>(
+                        <div key={mi} style={{background:m.cor,borderRadius:3,height:3,flex:1,minWidth:4,maxWidth:14}}/>
+                      ))}
+                      {info.missions.length>3&&<span style={{...sf,fontSize:8,color:"#94a3b8"}}>+{info.missions.length-3}</span>}
+                    </div>
+                  )}
+                  {hasLog&&<div style={{...sf,fontSize:8,color:"#059669",fontWeight:700}}>✓ {info.logged.toFixed(1)}h</div>}
+                  {!foraDoPlano&&isDescanso&&!isPast&&!isHoje&&<div style={{fontSize:10,textAlign:"center",opacity:.3}}>😴</div>}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Detalhes do dia selecionado */}
+      {diaSel&&diaInfo&&(
+        <div style={{background:"white",borderRadius:20,boxShadow:"0 4px 24px rgba(0,0,0,0.1)",overflow:"hidden"}}>
+          <div style={{padding:"18px 24px",display:"flex",alignItems:"center",justifyContent:"space-between",borderBottom:"1.5px solid #f1f5f9"}}>
+            <div>
+              <p style={{...sf,color:"#94a3b8",fontSize:11,fontWeight:700,textTransform:"uppercase",letterSpacing:.8,margin:"0 0 4px"}}>
+                {new Date(diaSel+"T12:00:00").toLocaleDateString("pt-BR",{weekday:"long"})}
+              </p>
+              <p style={{...sf,color:"#0f172a",fontWeight:800,fontSize:18,margin:0}}>
+                {new Date(diaSel+"T12:00:00").toLocaleDateString("pt-BR",{day:"numeric",month:"long",year:"numeric"})}
+              </p>
+            </div>
+            <div style={{display:"flex",gap:12,textAlign:"center"}}>
+              <div style={{background:"#eff0ff",borderRadius:12,padding:"10px 16px"}}>
+                <div style={{...sf,fontSize:18,fontWeight:800,color:"#6366f1"}}>{diaInfo.missions.length}</div>
+                <div style={{...sf,fontSize:10,color:"#6366f1",fontWeight:600}}>missões</div>
+              </div>
+              <div style={{background:"#fef3c7",borderRadius:12,padding:"10px 16px"}}>
+                <div style={{...sf,fontSize:18,fontWeight:800,color:"#d97706"}}>{diaInfo.horas}h</div>
+                <div style={{...sf,fontSize:10,color:"#d97706",fontWeight:600}}>meta</div>
+              </div>
+              {diaInfo.logged>0&&(
+                <div style={{background:"#dcfce7",borderRadius:12,padding:"10px 16px"}}>
+                  <div style={{...sf,fontSize:18,fontWeight:800,color:"#059669"}}>{diaInfo.logged.toFixed(1)}h</div>
+                  <div style={{...sf,fontSize:10,color:"#059669",fontWeight:600}}>registrado</div>
+                </div>
+              )}
+            </div>
+          </div>
+          <div style={{padding:20}}>
+            {diaInfo.missions.length===0?(
+              <div style={{textAlign:"center",padding:"32px 0"}}>
+                <div style={{fontSize:40,marginBottom:8}}>{diaInfo.horas===0?"😴":"✅"}</div>
+                <p style={{...sf,color:"#94a3b8",margin:0,fontSize:14}}>
+                  {diaInfo.horas===0?"Dia de descanso — recarregue as energias!":"Sem missões pendentes para este dia."}
+                </p>
+              </div>
+            ):(
+              <div style={{display:"flex",flexDirection:"column",gap:10}}>
+                {diaInfo.missions.map((m,i)=>(
+                  <div key={i} style={{display:"flex",alignItems:"center",gap:14,padding:"12px 16px",borderRadius:14,background:"#f8fafc",borderLeft:`4px solid ${m.cor}`}}>
+                    <div style={{width:36,height:36,borderRadius:10,background:m.cor+"20",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
+                      <span style={{fontSize:16}}>{m.tipo==="Estudo"?"📚":"✏️"}</span>
+                    </div>
+                    <div style={{flex:1,minWidth:0}}>
+                      <div style={{...sf,fontWeight:700,fontSize:13,color:"#0f172a"}}>{m.n}</div>
+                      <div style={{...sf,fontSize:11,color:"#94a3b8",marginTop:2}}>
+                        {m.disc.replace("Direito ","D. ").replace("Processo ","P. ")} · {m.tipo} · {m.h}h
+                      </div>
+                    </div>
+                    <span style={{...sf,fontSize:11,fontWeight:700,color:"white",background:m.cor,padding:"4px 10px",borderRadius:99,flexShrink:0}}>{m.tipo}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Configurar Cronograma (dentro do app) ──────────────────────
+const PRESETS_OPTS = [
+  {id:"oab_full",  label:"OAB 1ª Fase Completa",   icon:"⚖️", ids:["civil","pc","penal","pp","const","trab","ptrab","emp","adm","trib","etica","cdc","amb","dh","fil"]},
+  {id:"oab_core",  label:"OAB — Núcleo Essencial",  icon:"🎯", ids:["civil","pc","penal","pp","const","trab","emp","etica"]},
+  {id:"oab_civel", label:"OAB — Ciclo Cível",       icon:"📜", ids:["civil","pc","const","cdc","trib","adm"]},
+  {id:"oab_penal", label:"OAB — Ciclo Penal",       icon:"🔒", ids:["penal","pp","const","dh"]},
+  {id:"facul",     label:"Perfil Universitário",    icon:"🎓", ids:["civil","pc","penal","trab","emp"]},
+  {id:"concurso",  label:"Concurso Público",        icon:"🏛️", ids:["const","adm","trib","penal","pp"]},
+  {id:"livre",     label:"Estudos Livres",          icon:"📚", ids:[]},
+];
+
+// ─── EDITAL OAB 1ª FASE ────────────────────────────────────────────────────
+const QCB = "https://www.qconcursos.com/questoes-da-oab/disciplinas";
+const QC_GERAL = "https://www.qconcursos.com/questoes-da-oab/questoes";
+const yt = (d, a = "") => `https://www.youtube.com/results?search_query=${encodeURIComponent(`CEISC OAB ${d} ${a}`)}`;
+const qcTopico = (topico) => `${QC_GERAL}?keywords=${encodeURIComponent(topico)}`;
+const YT_DISC = {
+  "civil": `https://www.youtube.com/results?search_query=${encodeURIComponent("CEISC Direito Civil OAB")}`,
+  "pc":    `https://www.youtube.com/results?search_query=${encodeURIComponent("CEISC Processo Civil OAB")}`,
+  "penal": `https://www.youtube.com/results?search_query=${encodeURIComponent("CEISC Direito Penal OAB")}`,
+  "pp":    `https://www.youtube.com/results?search_query=${encodeURIComponent("CEISC Processo Penal OAB")}`,
+  "const": `https://www.youtube.com/results?search_query=${encodeURIComponent("CEISC Constitucional OAB")}`,
+  "trab":  `https://www.youtube.com/results?search_query=${encodeURIComponent("CEISC Direito Trabalho OAB")}`,
+  "ptrab": `https://www.youtube.com/results?search_query=${encodeURIComponent("CEISC Processo Trabalho OAB")}`,
+  "emp":   `https://www.youtube.com/results?search_query=${encodeURIComponent("CEISC Empresarial OAB")}`,
+  "adm":   `https://www.youtube.com/results?search_query=${encodeURIComponent("CEISC Administrativo OAB")}`,
+  "trib":  `https://www.youtube.com/results?search_query=${encodeURIComponent("CEISC Tributario OAB")}`,
+  "etica": `https://www.youtube.com/results?search_query=${encodeURIComponent("CEISC Etica Estatuto OAB")}`,
+  "cdc":   `https://www.youtube.com/results?search_query=${encodeURIComponent("CEISC Consumidor OAB")}`,
+  "amb":   `https://www.youtube.com/results?search_query=${encodeURIComponent("CEISC Ambiental OAB")}`,
+  "dh":    `https://www.youtube.com/results?search_query=${encodeURIComponent("CEISC Direitos Humanos OAB")}`,
+  "fil":   `https://www.youtube.com/results?search_query=${encodeURIComponent("CEISC Filosofia Direito OAB")}`,
+};
+
+const EDITAL = [
+  { id:"civil",  d:"Direito Civil",           emoji:"📜", cor:"#1e3a5f", desc:"Contratos, obrigações, família, sucessões",      qc:`${QCB}/direito-direito-civil/questoes`,
+    topicos:[{id:"civ1",n:"Parte Geral — Pessoas, Bens e Fatos Jurídicos",e:5,r:2,ex:3},{id:"civ2",n:"Teoria Geral das Obrigações",e:5,r:2,ex:3},{id:"civ3",n:"Contratos em Geral",e:6,r:2,ex:3},{id:"civ4",n:"Contratos em Espécie",e:5,r:2,ex:3},{id:"civ5",n:"Responsabilidade Civil",e:4,r:1.5,ex:2},{id:"civ6",n:"Direito das Coisas e Posse",e:5,r:2,ex:2},{id:"civ7",n:"Direito de Família",e:6,r:2,ex:2},{id:"civ8",n:"Direito das Sucessões",e:4,r:1.5,ex:2}]},
+  { id:"pc",     d:"Processo Civil",           emoji:"⚖️", cor:"#1d6b3a", desc:"CPC/2015, recursos, execução, tutelas",          qc:`${QCB}/direito-direito-processual-civil-novo-codigo-de-processo-civil-cpc-2015/questoes`,
+    topicos:[{id:"pc1",n:"Princípios e Normas Fundamentais do CPC",e:3,r:1,ex:2},{id:"pc2",n:"Competência",e:3,r:1,ex:2},{id:"pc3",n:"Tutelas Provisórias",e:3,r:1,ex:2},{id:"pc4",n:"Processo de Conhecimento",e:4,r:1.5,ex:2},{id:"pc5",n:"Sentença e Coisa Julgada",e:3,r:1,ex:2},{id:"pc6",n:"Recursos Cíveis — Teoria Geral",e:3,r:1,ex:2},{id:"pc7",n:"Apelação e Agravo de Instrumento",e:4,r:1.5,ex:2},{id:"pc8",n:"Agravo Interno e Embargos de Declaração",e:2,r:0.5,ex:1},{id:"pc9",n:"Recursos Especial e Extraordinário",e:3,r:1,ex:2},{id:"pc10",n:"Cumprimento de Sentença e Execução",e:5,r:2,ex:2},{id:"pc11",n:"Procedimentos Especiais",e:3,r:1,ex:1}]},
+  { id:"penal",  d:"Direito Penal",            emoji:"🔒", cor:"#8b0000", desc:"Teoria do crime, pena, crimes em espécie",       qc:`${QCB}/direito-direito-penal/questoes`,
+    topicos:[{id:"pen1",n:"Princípios e Aplicação da Lei Penal",e:3,r:1,ex:2},{id:"pen2",n:"Fato Típico — Conduta, Resultado e Nexo",e:3,r:1,ex:2},{id:"pen3",n:"Antijuridicidade e Culpabilidade",e:3,r:1,ex:2},{id:"pen4",n:"Concurso de Pessoas",e:2,r:0.5,ex:1.5},{id:"pen5",n:"Teoria da Pena",e:3,r:1,ex:2},{id:"pen6",n:"Extinção da Punibilidade",e:2,r:0.5,ex:1},{id:"pen7",n:"Crimes Contra a Pessoa",e:3,r:1,ex:2},{id:"pen8",n:"Crimes Contra o Patrimônio",e:3,r:1,ex:2},{id:"pen9",n:"Crimes Contra a Dignidade Sexual",e:2,r:0.5,ex:1},{id:"pen10",n:"Crimes Contra a Administração Pública",e:2,r:0.5,ex:1.5},{id:"pen11",n:"Crimes Contra a Fé Pública",e:1.5,r:0.5,ex:1},{id:"pen12",n:"Lei de Drogas (11.343/2006)",e:2,r:0.5,ex:1.5}]},
+  { id:"pp",     d:"Processo Penal",           emoji:"🔍", cor:"#c2410c", desc:"Inquérito, provas, prisões, recursos penais",    qc:`${QCB}/direito-direito-processual-penal/questoes`,
+    topicos:[{id:"pp1",n:"Princípios do Processo Penal",e:2,r:0.5,ex:1},{id:"pp2",n:"Inquérito Policial",e:2,r:0.5,ex:1.5},{id:"pp3",n:"Ação Penal — Teoria Geral",e:2,r:0.5,ex:1.5},{id:"pp4",n:"Competência no Processo Penal",e:2,r:0.5,ex:1.5},{id:"pp5",n:"Teoria Geral das Provas",e:3,r:1,ex:2},{id:"pp6",n:"Prisões e Medidas Cautelares",e:3,r:1,ex:2},{id:"pp7",n:"Liberdade Provisória",e:2,r:0.5,ex:1},{id:"pp8",n:"Nulidades",e:2,r:0.5,ex:1},{id:"pp9",n:"Recursos no Processo Penal",e:2,r:0.5,ex:1.5},{id:"pp10",n:"Habeas Corpus e Mandado de Segurança",e:2,r:0.5,ex:1},{id:"pp11",n:"Execução Penal (Lei 7.210/1984)",e:2,r:0.5,ex:1},{id:"pp12",n:"Juizados Especiais Criminais",e:1.5,r:0.5,ex:1}]},
+  { id:"const",  d:"Direito Constitucional",   emoji:"🏛️", cor:"#0f766e", desc:"CF/88, direitos fundamentais, controle",        qc:`${QCB}/direito-direito-constitucional/questoes`,
+    topicos:[{id:"co1",n:"Princípios Fundamentais (Arts. 1º–4º CF)",e:2.5,r:0.5,ex:1.5},{id:"co2",n:"Direitos e Garantias Fundamentais",e:4,r:1.5,ex:2},{id:"co3",n:"Direitos Sociais (Arts. 6º–11 CF)",e:2.5,r:0.5,ex:1.5},{id:"co4",n:"Organização do Estado",e:3,r:1,ex:2},{id:"co5",n:"Poder Legislativo",e:2.5,r:0.5,ex:1.5},{id:"co6",n:"Poder Executivo",e:2.5,r:0.5,ex:1.5},{id:"co7",n:"Poder Judiciário",e:2.5,r:0.5,ex:1.5},{id:"co8",n:"Funções Essenciais à Justiça",e:2,r:0.5,ex:1.5},{id:"co9",n:"Controle de Constitucionalidade",e:3,r:1,ex:2},{id:"co10",n:"Remédios Constitucionais — HC, MS, MI, HD",e:2,r:0.5,ex:1.5}]},
+  { id:"trab",   d:"Direito do Trabalho",      emoji:"👷", cor:"#7c3aed", desc:"CLT, contrato, rescisão, FGTS",                 qc:`${QCB}/direito-direito-do-trabalho/questoes`,
+    topicos:[{id:"tr1",n:"Princípios do Direito do Trabalho",e:2,r:0.5,ex:1},{id:"tr2",n:"Relação de Emprego e Contrato de Trabalho",e:3,r:1,ex:2},{id:"tr3",n:"Jornada, Hora Extra e Adicional Noturno",e:2.5,r:0.5,ex:1.5},{id:"tr4",n:"Salário e Remuneração",e:2,r:0.5,ex:1.5},{id:"tr5",n:"Férias e 13º Salário",e:1.5,r:0.5,ex:1},{id:"tr6",n:"FGTS",e:1.5,r:0.5,ex:1},{id:"tr7",n:"Rescisão do Contrato de Trabalho",e:3,r:1,ex:2},{id:"tr8",n:"Estabilidade e Garantias de Emprego",e:2,r:0.5,ex:1},{id:"tr9",n:"Trabalho da Mulher e do Menor",e:1.5,r:0.5,ex:1},{id:"tr10",n:"Convenção e Acordo Coletivo",e:1.5,r:0.5,ex:1},{id:"tr11",n:"Terceirização",e:1.5,r:0.5,ex:1}]},
+  { id:"ptrab",  d:"Processo do Trabalho",     emoji:"🏢", cor:"#059669", desc:"Reclamação, recursos, execução trabalhista",    qc:`${QCB}/direito-direito-processual-do-trabalho/questoes`,
+    topicos:[{id:"pt1",n:"Organização e Competência da Justiça do Trabalho",e:2,r:0.5,ex:1.5},{id:"pt2",n:"Reclamação Trabalhista",e:2,r:0.5,ex:1.5},{id:"pt3",n:"Provas no Processo Trabalhista",e:2,r:0.5,ex:1},{id:"pt4",n:"Sentença e Coisa Julgada Trabalhista",e:1.5,r:0.5,ex:1},{id:"pt5",n:"Recurso Ordinário e Recurso de Revista",e:2,r:0.5,ex:1.5},{id:"pt6",n:"Execução Trabalhista",e:2,r:0.5,ex:1.5}]},
+  { id:"emp",    d:"Direito Empresarial",      emoji:"🏦", cor:"#b8860b", desc:"Sociedades, títulos de crédito, falência",      qc:`${QCB}/direito-direito-empresarial/questoes`,
+    topicos:[{id:"em1",n:"Teoria Geral da Empresa",e:2.5,r:0.5,ex:1.5},{id:"em2",n:"Sociedade Simples e Empresária",e:2.5,r:0.5,ex:1.5},{id:"em3",n:"Sociedade Limitada",e:3,r:1,ex:2},{id:"em4",n:"Sociedade Anônima",e:3,r:1,ex:2},{id:"em5",n:"Títulos de Crédito — Cambial, Cheque, Duplicata",e:4,r:1.5,ex:2},{id:"em6",n:"Recuperação Judicial e Falência",e:4,r:1.5,ex:2},{id:"em7",n:"Propriedade Industrial",e:1.5,r:0.5,ex:1}]},
+  { id:"adm",    d:"Direito Administrativo",   emoji:"🏗️", cor:"#2563eb", desc:"Atos, licitações, agentes, responsabilidade",  qc:`${QCB}/direito-direito-administrativo/questoes`,
+    topicos:[{id:"ad1",n:"Princípios da Administração Pública",e:2,r:0.5,ex:1.5},{id:"ad2",n:"Atos Administrativos",e:2.5,r:0.5,ex:1.5},{id:"ad3",n:"Poderes Administrativos",e:2,r:0.5,ex:1.5},{id:"ad4",n:"Organização Administrativa",e:2,r:0.5,ex:1.5},{id:"ad5",n:"Licitações e Contratos (Lei 14.133/2021)",e:3,r:1,ex:2},{id:"ad6",n:"Serviços Públicos",e:1.5,r:0.5,ex:1},{id:"ad7",n:"Agentes Públicos e Regime Jurídico",e:2,r:0.5,ex:1.5},{id:"ad8",n:"Responsabilidade Civil do Estado",e:2,r:0.5,ex:1.5},{id:"ad9",n:"Improbidade Administrativa",e:2,r:0.5,ex:1.5},{id:"ad10",n:"Controle da Administração Pública",e:1.5,r:0.5,ex:1}]},
+  { id:"trib",   d:"Direito Tributário",       emoji:"💰", cor:"#db2777", desc:"Sistema tributário, crédito, impostos",         qc:`${QCB}/direito-direito-tributario/questoes`,
+    topicos:[{id:"tx1",n:"Princípios e Limitações ao Poder de Tributar",e:2,r:0.5,ex:1},{id:"tx2",n:"Competência Tributária",e:1.5,r:0.5,ex:1},{id:"tx3",n:"Conceito e Espécies de Tributos",e:1.5,r:0.5,ex:1},{id:"tx4",n:"Obrigação Tributária",e:2,r:0.5,ex:1},{id:"tx5",n:"Crédito Tributário — Lançamento, Suspensão, Extinção",e:2.5,r:0.5,ex:1.5},{id:"tx6",n:"Exclusão do Crédito — Isenção e Anistia",e:1.5,r:0.5,ex:1},{id:"tx7",n:"Impostos Federais — IR, IPI, IOF",e:1.5,r:0.5,ex:1},{id:"tx8",n:"Impostos Estaduais — ICMS e IPVA",e:1.5,r:0.5,ex:1},{id:"tx9",n:"Impostos Municipais — ISS e IPTU",e:1.5,r:0.5,ex:1},{id:"tx10",n:"Execução Fiscal",e:1,r:0.5,ex:0.5}]},
+  { id:"etica",  d:"Ética e Estatuto OAB",     emoji:"⚖️", cor:"#0891b2", desc:"Estatuto, código de ética, honorários",         qc:`${QCB}/etica-e-estatuto-da-oab/questoes`,
+    topicos:[{id:"et1",n:"Estatuto da Advocacia (Lei 8.906/1994)",e:2,r:0.5,ex:1},{id:"et2",n:"Direitos e Prerrogativas do Advogado",e:1.5,r:0.5,ex:1},{id:"et3",n:"Código de Ética e Disciplina",e:1.5,r:0.5,ex:1},{id:"et4",n:"Sigilo Profissional e Conflito de Interesses",e:1,r:0.5,ex:0.5},{id:"et5",n:"Honorários Advocatícios",e:1.5,r:0.5,ex:1},{id:"et6",n:"Processo Disciplinar",e:1,r:0.5,ex:0.5},{id:"et7",n:"OAB — Estrutura e Órgãos",e:1,r:0.5,ex:0.5},{id:"et8",n:"Incompatibilidades e Impedimentos",e:1,r:0.5,ex:0.5}]},
+  { id:"cdc",    d:"Direito do Consumidor",    emoji:"🛒", cor:"#ea580c", desc:"CDC, práticas abusivas, proteção contratual",   qc:`${QCB}/direito-direito-do-consumidor/questoes`,
+    topicos:[{id:"cdc1",n:"Princípios e Política Nacional de Consumo",e:1.5,r:0.5,ex:1},{id:"cdc2",n:"Direitos Básicos do Consumidor",e:1.5,r:0.5,ex:1},{id:"cdc3",n:"Responsabilidade pelo Fato e Vício",e:2,r:0.5,ex:1},{id:"cdc4",n:"Práticas Comerciais Abusivas e Publicidade",e:1.5,r:0.5,ex:0.5},{id:"cdc5",n:"Proteção Contratual do Consumidor",e:1.5,r:0.5,ex:0.5},{id:"cdc6",n:"Desconsideração da Personalidade Jurídica",e:1,r:0.5,ex:0.5}]},
+  { id:"amb",    d:"Direito Ambiental",        emoji:"🌿", cor:"#65a30d", desc:"Política ambiental, crimes, Código Florestal",  qc:`${QCB}/direito-direito-ambiental/questoes`,
+    topicos:[{id:"am1",n:"Princípios do Direito Ambiental",e:1,r:0.5,ex:0.5},{id:"am2",n:"Política Nacional do Meio Ambiente",e:1.5,r:0.5,ex:0.5},{id:"am3",n:"Crimes Ambientais (Lei 9.605/1998)",e:1.5,r:0.5,ex:1},{id:"am4",n:"Código Florestal (Lei 12.651/2012)",e:1.5,r:0.5,ex:1},{id:"am5",n:"Licenciamento Ambiental",e:1,r:0.5,ex:0.5},{id:"am6",n:"Responsabilidade Civil Ambiental",e:1,r:0.5,ex:0.5}]},
+  { id:"dh",     d:"Direitos Humanos",         emoji:"🌐", cor:"#9333ea", desc:"Sistemas internacionais, CADH, DUDH",           qc:`${QCB}/direito-direitos-humanos/questoes`,
+    topicos:[{id:"dh1",n:"Sistemas Internacionais de Proteção dos DH",e:1,r:0.5,ex:0.5},{id:"dh2",n:"Sistema Interamericano — OEA e CADH",e:1.5,r:0.5,ex:0.5},{id:"dh3",n:"DUDH, PIDCP e PIDESC",e:1,r:0.5,ex:0.5},{id:"dh4",n:"Corte Interamericana de Direitos Humanos",e:1,r:0.5,ex:0.5},{id:"dh5",n:"Incorporação dos Tratados no Brasil",e:1,r:0.5,ex:0.5}]},
+  { id:"fil",    d:"Filosofia do Direito",     emoji:"🧠", cor:"#475569", desc:"Jusnaturalismo, positivismo, hermenêutica",     qc:`${QCB}/direito-filosofia-do-direito/questoes`,
+    topicos:[{id:"fi1",n:"Jusnaturalismo e Positivismo Jurídico",e:1,r:0.5,ex:0.5},{id:"fi2",n:"Teoria Pura do Direito — Kelsen",e:1,r:0.5,ex:0.5},{id:"fi3",n:"Hermenêutica e Interpretação do Direito",e:1,r:0.5,ex:0.5},{id:"fi4",n:"Fontes do Direito",e:0.5,r:0.5,ex:0.5},{id:"fi5",n:"Sociologia Jurídica",e:0.5,r:0.5,ex:0.5}]},
+];
+
+// ─── PRESETS ───────────────────────────────────────────────────────────────
+const PRESETS = [
+  { id:"oab_full",  label:"OAB 1ª Fase Completa",   icon:"⚖️", ids: EDITAL.map(d=>d.id) },
+  { id:"oab_core",  label:"OAB — Núcleo Essencial", icon:"🎯", ids: ["civil","pc","penal","pp","const","trab","emp","etica"] },
+  { id:"oab_civel", label:"OAB — Ciclo Cível",      icon:"📜", ids: ["civil","pc","const","cdc","trib","adm"] },
+  { id:"oab_penal", label:"OAB — Ciclo Penal",      icon:"🔒", ids: ["penal","pp","const","dh"] },
+  { id:"facul",     label:"Perfil Universitário",   icon:"🎓", ids: ["civil","pc","penal","trab","emp"] },
+  { id:"concurso",  label:"Concurso Público",       icon:"🏛️", ids: ["const","adm","trib","penal","pp"] },
+  { id:"livre",     label:"Estudos Livres",         icon:"📚", ids: [] },
+  { id:"custom",    label:"Seleção Personalizada",  icon:"✨", ids: [] },
+];
+
+const DIAS_SEMANA = [
+  { key:"seg", label:"Segunda",  short:"Seg" },
+  { key:"ter", label:"Terça",    short:"Ter" },
+  { key:"qua", label:"Quarta",   short:"Qua" },
+  { key:"qui", label:"Quinta",   short:"Qui" },
+  { key:"sex", label:"Sexta",    short:"Sex" },
+  { key:"sab", label:"Sábado",   short:"Sáb" },
+  { key:"dom", label:"Domingo",  short:"Dom" },
+];
+
+const DEFAULT_DISPONIB = { seg:2, ter:2, qua:2, qui:2, sex:2, sab:3, dom:0 };
+
+// ─── MOTOR PEDAGÓGICO CENTRAL ─────────────────────────────────────────────
+
+// 1. Gera a fila pedagógica ordenada: Estudo → Questões → Revisão por tópico
+function gerarFilaPedagogica(active, doneE, doneEx, doneR) {
+  const fila = [];
+  for (const disc of (active||[])) {
+    for (const t of disc.topicos) {
+      const estudado  = !!doneE[t.id];
+      const questDone = !!doneEx[t.id];
+      const revisado  = !!doneR[t.id];
+      if (estudado && questDone && revisado) continue; // tópico 100% concluído
+
+      const base = {
+        topico_id: t.id, n: t.n,
+        disc: disc.d, discId: disc.id, cor: disc.cor, qc: disc.qc,
+        link_aula: yt(disc.d, t.n), link_questoes: qcTopico(t.n),
+        status: "pendente"
+      };
+
+      if (!estudado) {
+        // Estudo vem primeiro
+        fila.push({...base, id: t.id,       tipo:"Estudo",   emoji:"📚", h: Math.max(t.e  ||0.5,0.25), questoes:0,                        descricao:`Estudar: ${t.n}`});
+        // Questões logo depois (mesmo dia se couber, senão próximo)
+        fila.push({...base, id: t.id+"_q",  tipo:"Questões", emoji:"✏️", h: Math.max(t.ex  ||0.5,0.25), questoes:Math.max(5,Math.round((t.ex||0.5)*5)), descricao:`Questões: ${t.n}`});
+      } else if (!questDone) {
+        // Já estudou, falta questões
+        fila.push({...base, id: t.id+"_q",  tipo:"Questões", emoji:"✏️", h: Math.max(t.ex  ||0.5,0.25), questoes:Math.max(5,Math.round((t.ex||0.5)*5)), descricao:`Questões: ${t.n}`});
+      }
+
+      // Revisão só após estudo + questões
+      if (estudado && questDone && !revisado) {
+        fila.push({...base, id: t.id+"_r",  tipo:"Revisão",  emoji:"🔁", h: Math.max(t.r   ||0.3,0.25), questoes:Math.round((t.r||0.3)*3),             descricao:`Revisar: ${t.n}`});
+      }
+    }
+  }
+  return fila;
+}
+
+// 2. Gera o plano completo: distribui a fila pelos dias respeitando horas disponíveis e data fim
+function gerarPlanoDiasCompleto(active, disponib, doneE, doneEx, doneR, dataFimStr, maxDias=400) {
+  const fila = gerarFilaPedagogica(active, doneE, doneEx, doneR);
+  const plano = {}; // { dateKey: [missões] }
+  const diasKeys = ["dom","seg","ter","qua","qui","sex","sab"];
+  const hoje = new Date();
+  const dataFim = dataFimStr ? new Date(dataFimStr+"T23:59:59") : null;
+
+  let filaIdx = 0;
+  for (let d = 0; d < maxDias; d++) {
+    const date = new Date(hoje);
+    date.setDate(hoje.getDate() + d);
+    const dk = date.toISOString().split("T")[0];
+
+    // Bloquear depois da data fim
+    if (dataFim && date > dataFim) {
+      plano[dk] = null; // null = fora do cronograma
+      continue;
+    }
+
+    const dow = diasKeys[date.getDay()];
+    const metaDia = disponib[dow] || 0;
+
+    if (metaDia === 0 || filaIdx >= fila.length) {
+      plano[dk] = []; // descanso ou sem missões restantes
+      continue;
+    }
+
+    // Alocar missões respeitando limite de 10%
+    const limite = metaDia * 1.1;
+    const missoesD = [];
+    let hAc = 0;
+
+    while (filaIdx < fila.length) {
+      const proxH = fila[filaIdx].h;
+      if (hAc + proxH <= limite) {
+        missoesD.push(fila[filaIdx]);
+        hAc += proxH;
+        filaIdx++;
+      } else if (missoesD.length === 0) {
+        // Forçar pelo menos 1 missão por dia de estudo
+        missoesD.push(fila[filaIdx]);
+        filaIdx++;
+        break;
+      } else {
+        break;
+      }
+    }
+
+    plano[dk] = missoesD;
+  }
+  return { plano, totalMissoes: fila.length };
+}
+
+// 3. Calcular data fim real baseada na fila pedagógica
+function calcularDataFimReal(active, disponib, doneE, doneEx, doneR) {
+  const fila = gerarFilaPedagogica(active, doneE, doneEx, doneR);
+  const diasKeys = ["dom","seg","ter","qua","qui","sex","sab"];
+  const hoje = new Date();
+  let filaIdx = 0;
+  let d = 0;
+
+  while (filaIdx < fila.length && d < 3000) {
+    const date = new Date(hoje);
+    date.setDate(hoje.getDate() + d);
+    const dow = diasKeys[date.getDay()];
+    const metaDia = disponib[dow] || 0;
+    if (metaDia > 0) {
+      let hAc = 0;
+      while (filaIdx < fila.length && hAc + fila[filaIdx].h <= metaDia * 1.1) {
+        hAc += fila[filaIdx].h;
+        filaIdx++;
+      }
+      if (hAc === 0 && filaIdx < fila.length) filaIdx++; // força avançar
+    }
+    d++;
+  }
+
+  const dataFim = new Date(hoje);
+  dataFim.setDate(hoje.getDate() + d);
+  return {
+    dataFim: dataFim.toISOString().split("T")[0],
+    dias: d,
+    totalMissoes: fila.length
+  };
+}
+
+// Verificar se missão está concluída (todos os tipos)
+function isMissDone(m, doneE, doneEx, doneR){
+  const id = m.topico_id || m.id;
+  if(m.tipo==="Estudo")   return !!doneE[id];
+  if(m.tipo==="Questões") return !!doneEx[id];
+  if(m.tipo==="Revisão")  return !!doneR[id];
+  return false;
+}
+
+// Calcular streak baseado em dias com missão concluída
+function calcularStreak(studyLog){
+  if(!studyLog||studyLog.length===0) return {atual:0,maior:0,diasEstudados:0,diasPerfeitos:0};
+  const diasSet = new Set(studyLog.map(l=>l.date||"").filter(Boolean));
+  const diasOrdenados = [...diasSet].sort();
+  let atual=0;
+  const hoje = isoD(new Date());
+  const ontem = isoD(addDays(new Date(),-1));
+  for(let i=diasOrdenados.length-1; i>=0; i--){
+    const dk = diasOrdenados[i];
+    if(i===diasOrdenados.length-1){
+      if(dk===hoje||dk===ontem) atual=1;
+      else break;
+    } else {
+      const prev = new Date(diasOrdenados[i+1]);
+      const curr = new Date(diasOrdenados[i]);
+      if(Math.round((prev-curr)/86400000)===1) atual++;
+      else break;
+    }
+  }
+  return {atual, maior:atual, diasEstudados:diasSet.size, diasPerfeitos:0};
+}
+
+// ─── HELPERS ───────────────────────────────────────────────────────────────
+const hT     = t => t.e + t.r + t.ex;
+const dTot   = d => d.topicos.reduce((a,t)=>a+hT(t),0);
+const isoD   = d => d.toISOString().split("T")[0];
+const fmt    = d => `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${d.getFullYear()}`;
+const fmtS   = d => `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}`;
+const addDays = (d,n) => { const x=new Date(d); x.setDate(x.getDate()+n); return x; };
+const pctClr = p => p>=70?"text-emerald-600":p>=40?"text-amber-500":"text-red-500";
+const iaqBg  = p => p>=70?"bg-emerald-50 text-emerald-700 border-emerald-200":p>=50?"bg-amber-50 text-amber-700 border-amber-200":"bg-red-50 text-red-600 border-red-200";
+
+// ─── APP ───────────────────────────────────────────────────────────────────
+function App() {
+  const [aba,       setAba]       = useState("dashboard");
+  const [sidebar,   setSidebar]   = useState(true);
+  const [loading,   setLoading]   = useState(true);
+
+  // persistidos
+  const [doneE,     setDoneE]     = useState({});
+  const [doneEx,    setDoneEx]    = useState({});
+  const [doneR,     setDoneR]     = useState({}); // Revisão separada
+  const [studyLog,  setLog]       = useState([]);
+  const [questoes,  setQ]         = useState([]);
+  const [selectedIds, setSelIds]  = useState(new Set(EDITAL.map(d=>d.id)));
+  const [planName,  setPlanName]  = useState("OAB 1ª Fase Completa");
+  const [disponib,  setDisponib]  = useState(DEFAULT_DISPONIB);
+  const [simulados, setSimulados] = useState([]); // [{id,date,acertos,total:20}]
+
+  // forms
+  const [formLog,   setFormLog]   = useState({ disc:"Direito Civil", horas:"", nota:"" });
+  const [formQ,     setFormQ]     = useState({ disc:"Direito Civil", assunto:"", total:"", acertos:"" });
+  const [formSim,   setFormSim]   = useState({ acertos:"", nota:"" });
+  const [logErr,    setLogErr]    = useState("");
+  const [formErr,   setFormErr]   = useState("");
+  const [expanded,  setExpanded]  = useState(null);
+  const [simModal,  setSimModal]  = useState(false);
+
+  // estados do perfil
+  const [perfilNome, setPerfilNome] = useState("");
+  const [perfilNomeExibido, setPerfilNomeExibido] = useState("");
+  const [perfilEmail, setPerfilEmail] = useState("");
+  const [perfilMsg, setPerfilMsg] = useState("");
+  const [novaSenha, setNovaSenha] = useState("");
+  const [novaSenhaConf, setNovaSenhaConf] = useState("");
+  const [senhaMsg, setSenhaMsg] = useState("");
+  const [salvandoPlano, setSalvandoPlano] = useState("");
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [streak, setStreak] = useState({atual:0,maior:0,diasEstudados:0});
+  const [dataInicioCron, setDataInicioCron] = useState(null);
+  const [dataFimCron, setDataFimCron] = useState(null);
+  const [semanaOff, setSemanaOff] = useState(0); // offset em semanas para Missões da Semana
+
+  useEffect(() => {
+    (async () => {
+      const load = async (k,def) => {
+        try { 
+          const r=await window.storage.get(k); 
+          if(!r) return def;
+          try { return JSON.parse(r.value); } catch { return def; }
+        }
+        catch(e) { console.error("Erro storage load:", k, e); return def; }
+      };
+
+      // Tentar carregar config_cronograma centralizado primeiro
+      const cfg = await load("mapa_config", null);
+      if(cfg){
+        setSelIds(new Set(cfg.materias||EDITAL.map(d=>d.id)));
+        setPlanName(cfg.planName||"OAB 1ª Fase Completa");
+        setDisponib(cfg.disponib||DEFAULT_DISPONIB);
+        if(cfg.data_inicio_cronograma) setDataInicioCron(cfg.data_inicio_cronograma);
+        if(cfg.data_fim_cronograma)    setDataFimCron(cfg.data_fim_cronograma);
+      } else {
+        // Compatibilidade com chaves antigas
+        const ids = await load("js6_sel", EDITAL.map(d=>d.id));
+        setSelIds(new Set(ids));
+        setPlanName(await load("js6_name","OAB 1ª Fase Completa"));
+        setDisponib(await load("js6_disp",DEFAULT_DISPONIB));
+      }
+
+      // Carregar progresso
+      const prog = await load("mapa_prog", null);
+      if(prog){
+        setDoneE(prog.estudos||{});
+        setDoneEx(prog.questoes||{});
+        setDoneR(prog.revisoes||{});
+        setLog(prog.studyLog||[]);
+        setQ(prog.questoesLog||[]);
+        setSimulados(prog.simulados||[]);
+      } else {
+        setDoneE(await load("js6_e",{}));
+        setDoneEx(await load("js6_ex",{}));
+        setDoneR(await load("js6_r",{}));
+        setLog(await load("js6_log",[]));
+        setQ(await load("js6_q",[]));
+        setSimulados(await load("js6_sims",[]));
+      }
+
+      // Carregar perfil do Supabase
+      try {
+        const u = await _sb.auth.getUser();
+        if(u.data?.user){
+          setPerfilEmail(u.data.user.email||"");
+          try {
+            const {data:prof} = await _sb.from("profiles").select("nome,nome_exibido,email,telefone,curso_area,objetivo,avatar_url").eq("id",u.data.user.id).maybeSingle();
+            if(prof){
+              const nomeDisplay = prof.nome_exibido || prof.nome || u.data.user.email?.split("@")[0] || "";
+              setPerfilNome(nomeDisplay);
+              setPerfilNomeExibido(nomeDisplay);
+            } else {
+              setPerfilNome(u.data.user.email?.split("@")[0]||"");
+            }
+          } catch(ep){ console.error("Erro ao carregar perfil:", ep); setPerfilNome(u.data.user.email?.split("@")[0]||""); }
+        }
+      } catch(eu){ console.error("Erro auth:", eu); }
+
+      // Verificar se tem config (onboarding)
+      try {
+        const temConfig = await load("mapa_config", null);
+        const temSel = await load("js6_sel", null);
+        if(!temConfig && !temSel) setShowOnboarding(true);
+      } catch(e) { console.error("Erro onboarding check:", e); }
+
+      setLoading(false);
+    })();
+  }, []);
+
+  const sv = async (k,v) => {
+    try { await window.storage.set(k, JSON.stringify(v)); }
+    catch(e) { console.error("Erro storage save:", k, e); }
+  };
+
+  // Salvar progresso centralizado
+  const svProg = (dE, dEx, dRv, log, q, sims) => {
+    sv("mapa_prog", {estudos:dE, questoes:dEx, revisoes:dRv, studyLog:log, questoesLog:q, simulados:sims});
+  };
+
+  // Salvar config centralizado
+  const svConfig = (ids, name, disp, diasRestantes=null) => {
+    const hoje = new Date();
+    const dataInicio = isoD(hoje);
+    const dataFim    = diasRestantes ? isoD(addDays(hoje, diasRestantes)) : dataFimCron;
+    if(dataInicio) setDataInicioCron(dataInicio);
+    if(dataFim)    setDataFimCron(dataFim);
+    sv("mapa_config", {
+      materias:[...ids], planName:name, disponib:disp,
+      data_inicio_cronograma: dataInicio,
+      data_fim_cronograma:    dataFim,
+      dias_restantes:         diasRestantes,
+      atualizado_em:          new Date().toISOString()
+    });
+  };
+
+  const toggleE  = id => { const u={...doneE,[id]:!doneE[id]};   if(!u[id])delete u[id]; setDoneE(u);  sv("js6_e",u); svProg(u,doneEx,doneR,studyLog,questoes,simulados); };
+  const toggleEx = id => { const u={...doneEx,[id]:!doneEx[id]}; if(!u[id])delete u[id]; setDoneEx(u); sv("js6_ex",u); svProg(doneE,u,doneR,studyLog,questoes,simulados); };
+  const toggleR  = id => { const u={...doneR,[id]:!doneR[id]};   if(!u[id])delete u[id]; setDoneR(u);  sv("js6_r",u); svProg(doneE,doneEx,u,studyLog,questoes,simulados); };
+
+  // ── Edital ativo ── (deve vir ANTES de qualquer useMemo/useEffect que use active)
+  const active = useMemo(() => EDITAL.filter(d=>selectedIds.has(d.id)), [selectedIds]);
+
+  // ── Disponibilidade → média diária ──
+  const mediaDisponib = useMemo(() => {
+    const total = Object.values(disponib).reduce((a,v)=>a+v,0);
+    return Math.round(total/7*10)/10;
+  }, [disponib]);
+
+  const horasSemana = useMemo(() => Object.values(disponib).reduce((a,v)=>a+v,0), [disponib]);
+
+  // ── Progresso ──
+  const stats = useMemo(() => {
+    let totalH=0, doneH=0;
+    active.forEach(d=>d.topicos.forEach(t=>{ totalH+=hT(t); if(doneE[t.id])doneH+=t.e+t.r; if(doneEx[t.id])doneH+=t.ex; }));
+    return { totalH, doneH, restH:totalH-doneH, pct:totalH>0?doneH/totalH*100:0 };
+  }, [doneE, doneEx, active]);
+
+  // ── Ritmo real (7 dias) ──
+  const hojeKey = isoD(new Date());
+  const ritmo7 = useMemo(() => {
+    const dias7 = Array.from({length:7},(_,i)=>isoD(addDays(new Date(),-i)));
+    const h = studyLog.filter(l=>dias7.includes(l.date)).reduce((a,l)=>a+Number(l.horas),0);
+    const at = new Set(studyLog.filter(l=>dias7.includes(l.date)).map(l=>l.date)).size;
+    return at===0 ? null : Math.round(h/7*10)/10;
+  }, [studyLog]);
+
+  // ── Prazo usando disponibilidade ──
+  const prazo = useMemo(() => {
+    const pace = mediaDisponib > 0 ? mediaDisponib : 1;
+    const semanasNecessarias = stats.restH / (horasSemana || 1);
+    const dias = Math.ceil(semanasNecessarias * 7);
+    return { dias, data: fmt(addDays(new Date(), dias)), pace };
+  }, [stats.restH, horasSemana, mediaDisponib]);
+
+  // Auto-calcular e salvar dataFim quando não existe — só após active estar pronto
+  useEffect(() => {
+    if(loading || active.length === 0) return;
+    if(!dataFimCron) {
+      const resultado = calcularDataFimReal(active, disponib, doneE, doneEx, doneR);
+      const inicio = isoD(new Date());
+      setDataInicioCron(inicio);
+      setDataFimCron(resultado.dataFim);
+      sv("mapa_config", {
+        materias: [...selectedIds], planName, disponib,
+        data_inicio_cronograma: inicio,
+        data_fim_cronograma:    resultado.dataFim,
+        dias_restantes:         resultado.dias,
+        total_missoes_previstas: resultado.totalMissoes,
+        atualizado_em:          new Date().toISOString()
+      });
+    }
+  }, [loading, active.length, dataFimCron]);
+
+  const horasHoje = studyLog.filter(l=>l.date===hojeKey).reduce((a,l)=>a+Number(l.horas),0);
+
+  // ── Simulado ──
+  const lastSim = simulados.length > 0 ? simulados[simulados.length-1] : null;
+  const daysSinceSim = lastSim ? Math.floor((new Date()-new Date(lastSim.date))/(1000*60*60*24)) : 999;
+  const simDue = daysSinceSim >= 15;
+  const proximoSim = lastSim ? fmt(addDays(new Date(lastSim.date), 15)) : "Agora!";
+  const diasParaSim = lastSim ? Math.max(0, 15 - daysSinceSim) : 0;
+
+  const concluirSimulado = () => {
+    const a = Number(formSim.acertos);
+    if (isNaN(a)||a<0||a>20) return;
+    const novo = { id:Date.now(), date:hojeKey, acertos:a, total:20, nota:formSim.nota };
+    const u = [...simulados, novo];
+    setSimulados(u); sv("js6_sims", u);
+    setFormSim({ acertos:"", nota:"" });
+    setSimModal(false);
+  };
+
+  // ── Missões do dia: lista 100% ESTÁVEL ──
+  // Não tem doneE/doneEx nos deps — lista nunca muda durante a sessão
+  // MCard lê doneE/doneEx via props para mostrar riscado ou não
+  // ── Gerador de missões variadas por dia ──
+  // Wrapper do gerador central — usa a função global gerarPlanoDeEstudos
+  // ── Plano completo: fila pedagógica distribuída pelos dias ──
+  const { planoDias, totalMissoesFila } = useMemo(() => {
+    const resultado = gerarPlanoDiasCompleto(active, disponib, doneE, doneEx, doneR, dataFimCron, 500);
+    return { planoDias: resultado.plano, totalMissoesFila: resultado.totalMissoes };
+  }, [active, disponib, doneE, doneEx, doneR, dataFimCron]);
+
+  // gerarMissoesDia: lookup direto no plano (não recalcula)
+  const gerarMissoesDia = React.useCallback(
+    (dateOffset=0) => {
+      const date = new Date(); date.setDate(date.getDate() + dateOffset);
+      const dk = date.toISOString().split("T")[0];
+      return planoDias[dk] || [];
+    },
+    [planoDias]
+  );
+
+  const missoesHoje = useMemo(() => gerarMissoesDia(0), [gerarMissoesDia]);
+
+  // ── Streak ──
+  const streakInfo = useMemo(() => calcularStreak(studyLog), [studyLog]);
+
+  // ── IAQ ──
+  const qStats = useMemo(() => {
+    const by={};
+    questoes.forEach(q=>{ if(!by[q.disc])by[q.disc]={total:0,acertos:0}; by[q.disc].total+=Number(q.total); by[q.disc].acertos+=Number(q.acertos); });
+    const t=questoes.reduce((a,q)=>a+Number(q.total),0), ac=questoes.reduce((a,q)=>a+Number(q.acertos),0);
+    return { by, total:t, acertos:ac, iaq:t>0?Math.round(ac/t*100):0 };
+  }, [questoes]);
+
+  // ── Chart ──
+  const paceChart = useMemo(()=>Array.from({length:14},(_,i)=>{
+    const d=addDays(new Date(),-(13-i)); const k=isoD(d);
+    return { dia:fmtS(d), h:studyLog.filter(l=>l.date===k).reduce((a,l)=>a+Number(l.horas),0) };
+  }),[studyLog]);
+
+  // ── Handlers ──
+  const addLog = () => {
+    const h=Number(formLog.horas);
+    if(!h||h<=0||h>12){setLogErr("Horas inválidas."); return;}
+    setLogErr(""); const u=[...studyLog,{id:Date.now(),date:hojeKey,disc:formLog.disc,horas:h,nota:formLog.nota}];
+    setLog(u); sv("js6_log",u); setFormLog({...formLog,horas:"",nota:""});
+  };
+  const addQ = () => {
+    const t=Number(formQ.total),a=Number(formQ.acertos);
+    if(!t||t<=0){setFormErr("Informe o total."); return;}
+    if(a<0||a>t){setFormErr("Acertos inválidos."); return;}
+    setFormErr(""); const u=[...questoes,{...formQ,total:t,acertos:a,date:hojeKey,id:Date.now()}];
+    setQ(u); sv("js6_q",u); setFormQ({...formQ,assunto:"",total:"",acertos:""});
+  };
+  const toggleDisc = id => { const u=new Set(selectedIds); u.has(id)?u.delete(id):u.add(id); setSelIds(u); sv("js6_sel",[...u]); };
+  const applyPreset = p => {
+    const u=new Set(p.ids); setSelIds(u); sv("js6_sel",[...u]);
+    if(p.id!=="facul_sem"){setPlanName(p.label); sv("js6_name",p.label);}
+  };
+  const updateDisponib = (dia, val) => {
+    const u={...disponib,[dia]:Number(val)}; setDisponib(u); sv("js6_disp",u);
+  };
+
+  const NAV = [
+    {id:"dashboard",     icon:"🏠", label:"Dashboard"},
+    {id:"missoes",       icon:"🎯", label:"Missões do Dia"},
+    {id:"missoes-semana",icon:"📅", label:"Missões da Semana"},
+    {id:"calendario",    icon:"🗓️", label:"Calendário"},
+    {id:"simulados",     icon:"🏆", label:"Simulados"},
+    {id:"edital",        icon:"📋", label:"Edital Completo"},
+    {id:"registrar",     icon:"⏱️", label:"Registrar Estudo"},
+    {id:"questoes",      icon:"✅", label:"Questões / IAQ"},
+    {id:"desempenho",    icon:"📊", label:"Desempenho"},
+    {id:"personalizar",  icon:"⚙️", label:"Personalizar"},
+    {id:"perfil",        icon:"👤", label:"Meu Perfil"},
+  ];
+
+  if (loading) return (
+    <div className="flex items-center justify-center h-screen" style={{background:"#0f2744"}}>
+      <div className="text-white text-center"><div className="text-5xl mb-3">⚖️</div><p className="text-blue-200 font-sans">Carregando...</p></div>
+    </div>
+  );
+
+
+  return (
+    <div className="flex h-screen overflow-hidden" style={{fontFamily:"'Inter',system-ui,sans-serif",background:"#f1f5f9"}}>
+
+      {/* ── SIDEBAR ── */}
+      <div className={`${sidebar?"w-60":"w-16"} transition-all duration-300 flex flex-col shadow-2xl flex-shrink-0`} style={{background:"#0f172a"}}>
+        <div className="p-4 flex items-center justify-between border-b border-white/5">
+          {sidebar&&(
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-lg">⚖️</span>
+                <span className="text-white font-bold text-sm">Método M.A.P.A</span>
+              </div>
+              <div className="text-xs font-sans truncate max-w-36 mt-0.5" style={{color:"#f59e0b"}}>{planName}</div>
+            </div>
+          )}
+          {!sidebar&&<span className="text-lg mx-auto">⚖️</span>}
+          <button onClick={()=>setSidebar(o=>!o)} style={{color:"rgba(255,255,255,0.3)",background:"transparent",border:"none",cursor:"pointer",fontSize:11,padding:"4px 6px",borderRadius:6,marginLeft:sidebar?"0":"auto"}}>{sidebar?"◀":"▶"}</button>
+        </div>
+        <nav className="flex-1 py-3 overflow-auto" style={{scrollbarWidth:"none"}}>
+          {NAV.map(item=>(
+            <button key={item.id} onClick={()=>setAba(item.id)}
+                    style={{
+                      width:"100%",display:"flex",alignItems:"center",gap:12,
+                      padding:sidebar?"10px 16px":"10px",
+                      justifyContent:sidebar?"flex-start":"center",
+                      background:aba===item.id?"rgba(99,102,241,0.15)":"transparent",
+                      borderLeft:aba===item.id?"3px solid #6366f1":"3px solid transparent",
+                      borderTop:"none",borderRight:"none",borderBottom:"none",
+                      cursor:"pointer",transition:"all .15s",
+                      color:aba===item.id?"#a5b4fc":"rgba(255,255,255,0.45)",
+                    }}
+                    onMouseEnter={e=>{if(aba!==item.id)e.currentTarget.style.background="rgba(255,255,255,0.04)";}}
+                    onMouseLeave={e=>{if(aba!==item.id)e.currentTarget.style.background="transparent";}}>
+              <span style={{fontSize:16,flexShrink:0}}>{item.icon}</span>
+              {sidebar&&<span style={{fontFamily:"sans-serif",fontSize:13,fontWeight:aba===item.id?600:400}}>{item.label}</span>}
+              {item.id==="simulados"&&simDue&&<span style={{marginLeft:"auto",background:"#ef4444",color:"white",fontSize:10,borderRadius:"50%",width:16,height:16,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>!</span>}
+            </button>
+          ))}
+        </nav>
+        {sidebar&&(
+          <div className="p-3 border-t space-y-2" style={{borderColor:"rgba(255,255,255,0.05)",paddingBottom:68}}>
+            <div style={{background:"rgba(255,255,255,0.04)",borderRadius:10,padding:"10px 12px",textAlign:"center"}}>
+              <div style={{fontFamily:"sans-serif",fontSize:11,color:"rgba(255,255,255,0.3)"}}>Progresso geral</div>
+              <div style={{fontFamily:"sans-serif",fontSize:22,fontWeight:800,color:"#f59e0b"}}>{stats.pct.toFixed(0)}%</div>
+              <PBar pct={stats.pct} color="#f59e0b" h="h-1.5"/>
+              <div style={{fontFamily:"sans-serif",fontSize:10,color:"rgba(255,255,255,0.25)",marginTop:4}}>{prazo.dias} dias restantes</div>
+            </div>
+            <button onClick={()=>setAba("personalizar")} style={{width:"100%",fontFamily:"sans-serif",fontSize:11,color:"rgba(99,102,241,0.8)",border:"1px solid rgba(99,102,241,0.25)",borderRadius:8,padding:"7px 0",background:"transparent",cursor:"pointer"}}>
+              ⚙️ {selectedIds.size}/{EDITAL.length} matérias
+            </button>
+          </div>
+        )}
+        {!sidebar&&<div style={{paddingBottom:64}}/>}
+      </div>
+
+      {/* ── CONTEÚDO ── */}
+      <div className="flex-1 overflow-auto">
+
+        {/* ══ DASHBOARD ══ */}
+        {aba==="dashboard"&&(
+          <div className="p-6 max-w-4xl mx-auto">
+
+            {/* ONBOARDING para novo usuário */}
+            {showOnboarding&&(
+              <div style={{background:"linear-gradient(135deg,#6366f1,#4f46e5)",borderRadius:20,padding:28,marginBottom:24,color:"white",textAlign:"center",boxShadow:"0 8px 32px rgba(99,102,241,0.4)"}}>
+                <div style={{fontSize:48,marginBottom:8}}>🗺️</div>
+                <h2 style={{fontFamily:"sans-serif",fontWeight:800,fontSize:22,margin:"0 0 8px"}}>Bem-vindo ao Método M.A.P.A!</h2>
+                <p style={{fontFamily:"sans-serif",fontSize:14,opacity:.85,margin:"0 0 20px"}}>Antes de começar, configure seu cronograma personalizado.<br/>Leva menos de 2 minutos.</p>
+                <button onClick={()=>setAba("personalizar")} style={{background:"white",color:"#6366f1",border:"none",borderRadius:12,padding:"13px 32px",fontFamily:"sans-serif",fontWeight:800,fontSize:15,cursor:"pointer",boxShadow:"0 4px 16px rgba(0,0,0,0.2)"}}>
+                  🚀 Iniciar meu cronograma →
+                </button>
+                <p style={{fontFamily:"sans-serif",fontSize:11,opacity:.6,marginTop:12}}>Pare de estudar perdido. Siga o MAPA.</p>
+              </div>
+            )}
+
+            {/* Streak */}
+            {streakInfo.atual>0&&(
+              <div style={{display:"flex",gap:12,marginBottom:16,flexWrap:"wrap"}}>
+                <div style={{background:"white",borderRadius:14,padding:"12px 20px",boxShadow:"0 1px 10px rgba(0,0,0,0.06)",display:"flex",alignItems:"center",gap:12,flex:1,minWidth:180}}>
+                  <span style={{fontSize:28}}>🔥</span>
+                  <div>
+                    <div style={{fontFamily:"sans-serif",fontWeight:800,fontSize:22,color:"#ea580c"}}>{streakInfo.atual} dias</div>
+                    <div style={{fontFamily:"sans-serif",fontSize:11,color:"#94a3b8"}}>sequência atual</div>
+                  </div>
+                </div>
+                <div style={{background:"white",borderRadius:14,padding:"12px 20px",boxShadow:"0 1px 10px rgba(0,0,0,0.06)",display:"flex",alignItems:"center",gap:12,flex:1,minWidth:180}}>
+                  <span style={{fontSize:28}}>⭐</span>
+                  <div>
+                    <div style={{fontFamily:"sans-serif",fontWeight:800,fontSize:22,color:"#6366f1"}}>{streakInfo.diasEstudados} dias</div>
+                    <div style={{fontFamily:"sans-serif",fontSize:11,color:"#94a3b8"}}>total estudados</div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Hero card */}
+            <div className="rounded-2xl p-6 mb-5 text-white shadow-xl" style={{background:"linear-gradient(135deg,#0f2744,#1e4080)"}}>
+              <div className="flex items-start justify-between flex-wrap gap-4">
+                <div>
+                  <p className="text-blue-200 text-sm font-sans mb-1">📚 {planName}</p>
+                  <div className="text-5xl font-bold text-amber-300">{prazo.dias} dias</div>
+                  <p className="text-white font-semibold text-lg mt-1">📅 Pronta em: {prazo.data}</p>
+                  <p className="text-blue-200 text-xs font-sans mt-1">
+                    {mediaDisponib}h/dia · {horasSemana}h/semana · {active.length} matérias
+                    {ritmo7!==null&&<> · ritmo real: <strong className="text-white">{ritmo7}h/dia</strong></>}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <div className="text-3xl font-bold">{stats.pct.toFixed(1)}%</div>
+                  <div className="text-blue-200 text-sm font-sans">concluído</div>
+                  <div className="text-2xl font-bold mt-2 text-amber-300">{stats.restH.toFixed(0)}h</div>
+                  <div className="text-blue-200 text-xs font-sans">restantes de {stats.totalH.toFixed(0)}h</div>
+                </div>
+              </div>
+              <div className="mt-4 bg-black/20 rounded-full h-4 overflow-hidden">
+                <div className="h-4 rounded-full transition-all duration-700" style={{width:`${stats.pct}%`,background:"linear-gradient(90deg,#f59e0b,#fbbf24)"}}/>
+              </div>
+              {/* Simulado alert */}
+              {simDue&&(
+                <div className="mt-4 bg-amber-500/20 border border-amber-400/50 rounded-xl p-3 flex items-center gap-3">
+                  <span className="text-2xl">🏆</span>
+                  <div className="flex-1">
+                    <p className="text-amber-300 font-bold font-sans text-sm">Simulado disponível!</p>
+                    <p className="text-amber-200 text-xs font-sans">Já se passaram {daysSinceSim>=999?"0 dias (primeiro simulado)":daysSinceSim+" dias"} desde o último. Faça seus 20 questões hoje.</p>
+                  </div>
+                  <button onClick={()=>setAba("simulados")} className="bg-amber-400 text-blue-900 px-3 py-1.5 rounded-lg text-xs font-sans font-bold">Fazer agora →</button>
+                </div>
+              )}
+            </div>
+
+            {/* Stats rápidos */}
+            <div className="grid grid-cols-4 gap-3 mb-5">
+              {[
+                {label:"Hoje",value:`${horasHoje.toFixed(1)}h`,sub:`meta ${disponib[["dom","seg","ter","qua","qui","sex","sab"][new Date().getDay()]]}h`,color:horasHoje>=disponib[["dom","seg","ter","qua","qui","sex","sab"][new Date().getDay()]]?"text-emerald-600":"text-blue-900"},
+                {label:"Simulados",value:simulados.length,sub:`próx: ${simDue?"Hoje!":proximoSim}`,color:simDue?"text-amber-500":"text-blue-900"},
+                {label:"Tópicos OK",value:Object.keys(doneE).filter(k=>doneE[k]).length,sub:`de ${active.reduce((a,d)=>a+d.topicos.length,0)}`,color:"text-emerald-600"},
+                {label:"IAQ Geral",value:`${qStats.iaq}%`,sub:`${qStats.total} questões`,color:qStats.iaq>=70?"text-emerald-600":qStats.iaq>=50?"text-amber-500":"text-red-500"},
+              ].map(c=>(
+                <Card key={c.label} className="p-4 text-center">
+                  <p className="text-xs text-gray-400 font-sans uppercase tracking-wide mb-1">{c.label}</p>
+                  <p className={`text-3xl font-bold ${c.color}`}>{c.value}</p>
+                  <p className="text-xs text-gray-400 font-sans mt-0.5">{c.sub}</p>
+                </Card>
+              ))}
+            </div>
+
+            {/* Progresso por disciplina */}
+            <Card className="p-5">
+              <h3 className="font-bold text-gray-800 mb-4 font-sans text-sm">Progresso por Disciplina</h3>
+              <div className="space-y-2.5">
+                {active.map(disc=>{
+                  const total=dTot(disc); let feito=0;
+                  disc.topicos.forEach(t=>{if(doneE[t.id])feito+=t.e+t.r; if(doneEx[t.id])feito+=t.ex;});
+                  const p=total>0?feito/total*100:0;
+                  const ok=disc.topicos.filter(t=>doneE[t.id]&&doneEx[t.id]).length;
+                  return(
+                    <div key={disc.id} className="flex items-center gap-3">
+                      <span className="text-xs font-sans w-36 flex-shrink-0 text-gray-700 truncate">{disc.emoji} {disc.d.replace("Direito ","D. ").replace("Processo ","P. ")}</span>
+                      <div className="flex-1"><PBar pct={p} color={disc.cor} h="h-2.5"/></div>
+                      <span className={`text-xs font-bold font-sans w-10 text-right ${pctClr(p)}`}>{p.toFixed(0)}%</span>
+                      <span className="text-xs text-gray-400 font-sans w-16 text-right">{ok}/{disc.topicos.length}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+
+            {/* Plano da Semana no Dashboard */}
+            <div style={{background:"white",borderRadius:16,boxShadow:"0 2px 16px rgba(0,0,0,0.06)",padding:20,marginTop:20}}>
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:16}}>
+                <h3 style={{fontFamily:"sans-serif",fontWeight:700,fontSize:14,color:"#0f172a",margin:0}}>🗓️ Plano da Semana</h3>
+                <button onClick={()=>setAba("missoes-semana")} style={{fontFamily:"sans-serif",fontSize:12,color:"#6366f1",background:"none",border:"none",cursor:"pointer",fontWeight:600}}>Ver tudo →</button>
+              </div>
+              <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:8}}>
+                {Array.from({length:7},(_,i)=>{
+                  const dia=new Date(); dia.setDate(dia.getDate()+i);
+                  const dow=["dom","seg","ter","qua","qui","sex","sab"][dia.getDay()];
+                  const nomeDia=["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"][dia.getDay()];
+                  const dataStr=`${String(dia.getDate()).padStart(2,"0")}/${String(dia.getMonth()+1).padStart(2,"0")}`;
+                  const metaDia=disponib[dow]||0;
+                  const ms=gerarMissoesDia(i);
+                  const isHoje=i===0;
+                  const feitasD=isHoje?ms.filter(m=>isMissionDone(m,doneE,doneEx)).length:0;
+                  const pctD=ms.length>0&&isHoje?Math.round(feitasD/ms.length*100):0;
+                  return(
+                    <div key={i} onClick={()=>setAba("missoes-semana")}
+                      style={{borderRadius:12,padding:"10px 8px",cursor:"pointer",textAlign:"center",
+                        background:isHoje?"linear-gradient(135deg,#6366f1,#8b5cf6)":"#f8fafc",
+                        border:isHoje?"none":"1.5px solid #e2e8f0",
+                        transition:"transform .15s"}}
+                      onMouseEnter={e=>{e.currentTarget.style.transform="translateY(-2px)";}}
+                      onMouseLeave={e=>{e.currentTarget.style.transform="none";}}>
+                      <div style={{fontFamily:"sans-serif",fontSize:10,fontWeight:700,color:isHoje?"rgba(255,255,255,0.7)":"#94a3b8",textTransform:"uppercase",letterSpacing:.5}}>{nomeDia}</div>
+                      <div style={{fontFamily:"sans-serif",fontSize:12,fontWeight:700,color:isHoje?"white":"#374151",marginTop:2}}>{dataStr}</div>
+                      {metaDia===0?(
+                        <div style={{marginTop:6,fontSize:16}}>😴</div>
+                      ):(
+                        <>
+                          <div style={{marginTop:6,display:"flex",flexDirection:"column",gap:3}}>
+                            {ms.slice(0,2).map((m,mi)=>(
+                              <div key={mi} style={{fontSize:9,fontFamily:"sans-serif",padding:"2px 4px",borderRadius:4,
+                                background:isHoje?"rgba(255,255,255,0.2)":m.cor+"20",
+                                color:isHoje?"white":m.cor,fontWeight:600,
+                                overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>
+                                {m.disc.replace("Direito ","D.").replace("Processo ","P.")}
+                              </div>
+                            ))}
+                          </div>
+                          <div style={{marginTop:5,fontFamily:"sans-serif",fontSize:9,color:isHoje?"rgba(255,255,255,0.6)":"#94a3b8"}}>{metaDia}h</div>
+                          {isHoje&&ms.length>0&&(
+                            <div style={{marginTop:4,background:"rgba(255,255,255,0.2)",borderRadius:99,height:3,overflow:"hidden"}}>
+                              <div style={{height:3,borderRadius:99,background:"white",width:`${pctD}%`}}/>
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ══ MISSÕES ══ */}
+        {aba==="missoes"&&(
+          <div className="p-6 max-w-2xl mx-auto">
+            {/* Header com progresso */}
+            <MissoesHeader planName={planName} missoesHoje={missoesHoje} doneE={doneE} doneEx={doneEx} doneR={doneR} setAba={setAba}/>
+
+            {/* Alerta simulado */}
+            {simDue&&(
+              <div style={{background:"#fef3c7",border:"2px solid #f59e0b",borderRadius:12,padding:16,marginBottom:16,display:"flex",alignItems:"center",gap:12}}>
+                <span style={{fontSize:28}}>🏆</span>
+                <div style={{flex:1}}>
+                  <p style={{fontFamily:"sans-serif",fontWeight:700,color:"#92400e",margin:0}}>Simulado disponível!</p>
+                  <p style={{fontFamily:"sans-serif",fontSize:12,color:"#b45309",margin:0}}>20 questões diversificadas</p>
+                </div>
+                <button onClick={()=>setAba("simulados")} style={{background:"#f59e0b",color:"#1e3a5f",border:"none",borderRadius:8,padding:"8px 14px",fontFamily:"sans-serif",fontWeight:700,fontSize:12,cursor:"pointer"}}>Fazer →</button>
+              </div>
+            )}
+
+            {/* Lista de missões */}
+            {missoesHoje.length===0?(
+              <div style={{background:"linear-gradient(135deg,#059669,#047857)",borderRadius:16,padding:32,textAlign:"center"}}>
+                <div style={{fontSize:48,marginBottom:8}}>🎉</div>
+                <p style={{color:"white",fontFamily:"sans-serif",fontWeight:700,fontSize:18,margin:"0 0 4px"}}>Tarefas concluídas!</p>
+                <p style={{color:"#a7f3d0",fontFamily:"sans-serif",fontSize:13,margin:"0 0 16px"}}>Volte amanhã para as próximas missões! 💪</p>
+                <button onClick={()=>setAba("missoes-semana")} style={{background:"white",color:"#059669",border:"none",borderRadius:10,padding:"10px 20px",fontFamily:"sans-serif",fontWeight:700,fontSize:13,cursor:"pointer"}}>
+                  Ver missões de amanhã →
+                </button>
+              </div>
+            ):(
+              <div>
+                <TodosConcluidosMsg missoesHoje={missoesHoje} doneE={doneE} doneEx={doneEx} doneR={doneR} setAba={setAba}/>
+                {missoesHoje.map(m=>(
+                  <MCard key={m.id+m.tipo} m={m} doneE={doneE} doneEx={doneEx} doneR={doneR} toggleE={toggleE} toggleEx={toggleEx} toggleR={toggleR}/>
+                ))}
+                <div className="text-center mt-2">
+                  <button onClick={()=>setAba("registrar")} className="text-white px-5 py-2.5 rounded-xl font-sans font-semibold text-sm" style={{background:"#0f2744"}}>⏱ Registrar horas →</button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ══ MISSÕES DA SEMANA ══ */}
+        {aba==="missoes-semana"&&(
+          <div className="p-6 max-w-2xl mx-auto">
+            <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:20,flexWrap:"wrap",gap:10}}>
+              <div>
+                <h2 style={{fontFamily:"sans-serif",fontWeight:800,fontSize:18,color:"#0f172a",margin:0}}>📅 Missões da Semana</h2>
+                <p style={{fontFamily:"sans-serif",fontSize:12,color:"#94a3b8",margin:"4px 0 0"}}>Sequência: 📚 Estudo → ✏️ Questões → 🔁 Revisão</p>
+              </div>
+              <div style={{display:"flex",gap:8,alignItems:"center"}}>
+                {(()=>{
+                  const dtFimDate = dataFimCron ? new Date(dataFimCron+"T23:59:59") : null;
+                  const prox7 = new Date(); prox7.setDate(prox7.getDate()+(semanaOff+1)*7);
+                  const podePrevS = semanaOff > 0;
+                  const podeProxS = !dtFimDate || prox7 <= dtFimDate;
+                  return (<>
+                    <button onClick={()=>{if(podePrevS)setSemanaOff(s=>s-1);}} disabled={!podePrevS}
+                      style={{fontFamily:"sans-serif",background:podePrevS?"#f1f5f9":"#e2e8f0",color:podePrevS?"#374151":"#cbd5e1",border:"none",borderRadius:8,padding:"7px 14px",cursor:podePrevS?"pointer":"not-allowed",fontWeight:600,fontSize:13}}>←</button>
+                    {semanaOff!==0&&<button onClick={()=>setSemanaOff(0)} style={{fontFamily:"sans-serif",background:"#6366f1",color:"white",border:"none",borderRadius:8,padding:"7px 12px",cursor:"pointer",fontWeight:700,fontSize:12}}>Hoje</button>}
+                    <button onClick={()=>{if(podeProxS)setSemanaOff(s=>s+1);}} disabled={!podeProxS}
+                      style={{fontFamily:"sans-serif",background:podeProxS?"#f1f5f9":"#e2e8f0",color:podeProxS?"#374151":"#cbd5e1",border:"none",borderRadius:8,padding:"7px 14px",cursor:podeProxS?"pointer":"not-allowed",fontWeight:600,fontSize:13}}>→</button>
+                  </>);
+                })()}
+              </div>
+            </div>
+            {Array.from({length:7},(_,i)=>{
+              const diaOffset = semanaOff*7 + i;
+              const dia = new Date(); dia.setDate(dia.getDate()+diaOffset);
+              const dk = dia.toISOString().split("T")[0];
+              const dow = ["dom","seg","ter","qua","qui","sex","sab"][dia.getDay()];
+              const metaDia = disponib[dow]||0;
+              const nomesDia = ["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
+              const nomeDia = nomesDia[dia.getDay()];
+              const dataStr = `${String(dia.getDate()).padStart(2,"0")}/${String(dia.getMonth()+1).padStart(2,"0")}`;
+              const isHoje = diaOffset===0;
+              const missoesDia = planoDias[dk] ?? [];
+              const foraDoCronograma = planoDias[dk] === null;
+              const tiposEmoji = {Estudo:"📚",Questões:"✏️",Revisão:"🔁"};
+              if(foraDoCronograma) return(
+                <div key={i} style={{marginBottom:8,background:"#f8fafc",borderRadius:12,padding:"12px 16px",opacity:.4}}>
+                  <span style={{fontFamily:"sans-serif",fontSize:12,color:"#94a3b8"}}>{nomeDia} {dataStr} — 🚫 Fora do cronograma</span>
+                </div>
+              );
+              return(
+                <div key={i} style={{marginBottom:14,background:"white",borderRadius:18,boxShadow:"0 2px 12px rgba(0,0,0,0.06)",overflow:"hidden",border:isHoje?"2px solid #6366f1":"1.5px solid #f1f5f9"}}>
+                  <div style={{padding:"12px 18px",display:"flex",alignItems:"center",justifyContent:"space-between",background:isHoje?"linear-gradient(135deg,#6366f1,#4f46e5)":"#f8fafc"}}>
+                    <div>
+                      <div style={{display:"flex",alignItems:"center",gap:8}}>
+                        <span style={{fontFamily:"sans-serif",fontWeight:700,fontSize:13,color:isHoje?"#e0e7ff":"#374151"}}>{isHoje?"🎯 Hoje — ":""}{nomeDia}</span>
+                        <span style={{fontFamily:"sans-serif",fontSize:11,color:isHoje?"rgba(255,255,255,0.5)":"#94a3b8"}}>{dataStr}</span>
+                        {isHoje&&<span style={{background:"#fbbf24",color:"#1e1b4b",fontFamily:"sans-serif",fontWeight:700,fontSize:10,padding:"2px 8px",borderRadius:99}}>Agora</span>}
+                      </div>
+                      {missoesDia.length>0&&<div style={{display:"flex",gap:3,marginTop:3,flexWrap:"wrap"}}>
+                        {[...new Set(missoesDia.map(m=>m.tipo))].map((t,ti)=><span key={ti} style={{fontSize:10,fontFamily:"sans-serif",color:isHoje?"rgba(255,255,255,0.7)":"#64748b"}}>{tiposEmoji[t]}</span>)}
+                        <span style={{fontSize:10,fontFamily:"sans-serif",color:isHoje?"rgba(255,255,255,0.5)":"#94a3b8"}}>{missoesDia.length} missões</span>
+                      </div>}
+                    </div>
+                    <span style={{fontFamily:"sans-serif",fontSize:13,fontWeight:700,color:isHoje?"#fbbf24":"#64748b"}}>{metaDia>0?`${metaDia}h`:"😴"}</span>
+                  </div>
+                  {missoesDia.length===0?(
+                    <div style={{padding:"14px 18px",textAlign:"center",color:"#94a3b8",fontFamily:"sans-serif",fontSize:13}}>{metaDia===0?"😴 Dia de descanso":"✅ Tudo concluído"}</div>
+                  ):(
+                    <div>{missoesDia.map((m,mi)=>{
+                      const feita = diaOffset===0 && isMissionDone(m,doneE,doneEx,doneR);
+                      return(
+                        <div key={mi} style={{padding:"10px 18px",borderBottom:"1px solid #f8fafc",display:"flex",alignItems:"center",gap:10,background:feita?"#f0fdf4":"white"}}>
+                          <span style={{fontSize:18,flexShrink:0}}>{tiposEmoji[m.tipo]||"📚"}</span>
+                          <div style={{flex:1,minWidth:0}}>
+                            <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:1,flexWrap:"wrap"}}>
+                              <span style={{fontFamily:"sans-serif",fontSize:10,fontWeight:700,padding:"2px 7px",borderRadius:99,color:"white",background:m.cor}}>{m.tipo}</span>
+                              <span style={{fontFamily:"sans-serif",fontSize:10,color:"#94a3b8"}}>{Math.round(m.h*60)}min{m.questoes>0?` · ${m.questoes}q`:""}</span>
+                            </div>
+                            <span style={{fontFamily:"sans-serif",fontSize:12,fontWeight:600,color:feita?"#059669":"#0f172a",textDecoration:feita?"line-through":"none"}}>{m.n}</span>
+                            <span style={{fontFamily:"sans-serif",fontSize:10,color:"#94a3b8",marginLeft:6}}>{m.disc.replace("Direito ","D.").replace("Processo ","P.")}</span>
+                          </div>
+                          <div style={{display:"flex",gap:3,flexShrink:0}}>
+                            <a href={m.link_aula} target="_blank" rel="noopener noreferrer" style={{background:"#cc0000",color:"white",padding:"3px 7px",borderRadius:5,fontSize:9,fontFamily:"sans-serif",fontWeight:700,textDecoration:"none"}}>▶</a>
+                            {(m.tipo==="Questões"||m.tipo==="Revisão")&&<a href={m.link_questoes} target="_blank" rel="noopener noreferrer" style={{background:"#1a5276",color:"white",padding:"3px 7px",borderRadius:5,fontSize:9,fontFamily:"sans-serif",fontWeight:700,textDecoration:"none"}}>QC</a>}
+                          </div>
+                          {feita&&<span style={{color:"#059669",fontWeight:700,flexShrink:0}}>✓</span>}
+                        </div>
+                      );
+                    })}</div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+                {/* ══ SIMULADOS ══ */}
+        {aba==="simulados"&&(
+          <div className="p-6 max-w-3xl mx-auto">
+            <h2 className="text-xl font-bold text-gray-800 mb-1">🏆 Simulados — a cada 15 dias</h2>
+            <p className="text-sm text-gray-500 font-sans mb-5">20 questões diversificadas de todas as matérias do seu plano.</p>
+
+            {/* Status card */}
+            <div className="rounded-2xl p-5 mb-5 text-white shadow-lg" style={{background:simDue?"linear-gradient(135deg,#b45309,#d97706)":"linear-gradient(135deg,#0f2744,#1e4080)"}}>
+              {simDue?(
+                <div className="flex items-center gap-4">
+                  <span className="text-5xl">🏆</span>
+                  <div className="flex-1">
+                    <p className="text-xl font-bold">Hora do Simulado!</p>
+                    <p className="text-amber-100 text-sm font-sans">Faça 20 questões mistas no Qconcursos e registre seu resultado aqui.</p>
+                    <div className="flex gap-3 mt-3">
+                      <a href={QC_GERAL} target="_blank" rel="noopener noreferrer"
+                         className="bg-white text-blue-900 px-4 py-2 rounded-lg text-sm font-sans font-bold">📝 Abrir Qconcursos OAB</a>
+                      <button onClick={()=>setSimModal(true)} className="bg-amber-200 text-amber-900 px-4 py-2 rounded-lg text-sm font-sans font-bold">✓ Registrar resultado</button>
+                    </div>
+                  </div>
+                </div>
+              ):(
+                <div className="flex items-center gap-4">
+                  <span className="text-4xl">✅</span>
+                  <div>
+                    <p className="font-bold">Próximo simulado em <strong className="text-amber-300">{diasParaSim} dias</strong></p>
+                    <p className="text-blue-200 text-sm font-sans">Data: {proximoSim}</p>
+                    <p className="text-blue-200 text-xs font-sans mt-1">Último resultado: {lastSim?.acertos}/20 — IAQ {Math.round(lastSim?.acertos/20*100)}%</p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Como fazer */}
+            <Card className="p-5 mb-5">
+              <h3 className="font-bold text-gray-800 mb-3 font-sans text-sm">📋 Como fazer o Simulado</h3>
+              <ol className="space-y-2 font-sans text-sm text-gray-700">
+                <li className="flex gap-3"><span className="text-amber-500 font-bold">1.</span> Abra o Qconcursos OAB e configure o filtro: <strong>20 questões aleatórias</strong>, sem filtro de disciplina específica.</li>
+                <li className="flex gap-3"><span className="text-amber-500 font-bold">2.</span> Resolva as questões sem consultar material — simule condição real de prova.</li>
+                <li className="flex gap-3"><span className="text-amber-500 font-bold">3.</span> Ao terminar, veja o gabarito e anote quantas acertou.</li>
+                <li className="flex gap-3"><span className="text-amber-500 font-bold">4.</span> Registre o resultado aqui para acompanhar sua evolução.</li>
+              </ol>
+              <div className="flex gap-3 mt-4 flex-wrap">
+                <a href={QC_GERAL} target="_blank" rel="noopener noreferrer"
+                   className="text-white px-4 py-2 rounded-lg text-sm font-sans font-semibold" style={{background:"#1a5276"}}>📝 Abrir Qconcursos OAB</a>
+                <button onClick={()=>setSimModal(true)} className="text-white px-4 py-2 rounded-lg text-sm font-sans font-semibold" style={{background:"#0f2744"}}>✓ Registrar resultado do simulado</button>
+              </div>
+            </Card>
+
+            {/* Histórico de simulados */}
+            <Card className="p-5">
+              <h3 className="font-bold text-gray-800 mb-4 font-sans text-sm">📈 Histórico de Simulados ({simulados.length})</h3>
+              {simulados.length===0?(
+                <p className="text-gray-300 text-sm font-sans text-center py-6">Nenhum simulado registrado ainda.<br/>O primeiro pode ser feito agora!</p>
+              ):(
+                <>
+                  {/* Gráfico de evolução */}
+                  <ResponsiveContainer width="100%" height={160}>
+                    <BarChart data={[...simulados].map((s,i)=>({num:`Sim.${i+1}`, iaq:Math.round(s.acertos/20*100), acertos:s.acertos}))}
+                              margin={{top:5,right:10,left:-20,bottom:5}}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0"/>
+                      <XAxis dataKey="num" tick={{fontSize:9,fontFamily:"sans-serif"}}/>
+                      <YAxis domain={[0,100]} tick={{fontSize:9}}/>
+                      <Tooltip formatter={(v,n)=>[n==="iaq"?`${v}%`:v,n==="iaq"?"IAQ":"Acertos"]}/>
+                      <Bar dataKey="iaq" radius={[4,4,0,0]} name="iaq">
+                        {simulados.map((s,i)=><Cell key={i} fill={Math.round(s.acertos/20*100)>=70?"#059669":Math.round(s.acertos/20*100)>=50?"#d97706":"#dc2626"}/>)}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                  {/* Lista */}
+                  <div className="mt-3 space-y-2">
+                    {[...simulados].reverse().map((s,i)=>{
+                      const p=Math.round(s.acertos/20*100);
+                      return(
+                        <div key={s.id} className="flex items-center gap-3 text-xs font-sans border-b border-gray-50 pb-2">
+                          <span className="text-2xl">{p>=70?"✅":p>=50?"⚠️":"❌"}</span>
+                          <span className="text-gray-400 w-20 flex-shrink-0">{s.date}</span>
+                          <div className="flex-1">
+                            <span className="font-bold text-gray-800">{s.acertos}/20 questões</span>
+                            {s.nota&&<span className="text-gray-400 ml-2">· {s.nota}</span>}
+                          </div>
+                          <span className={`font-bold px-2 py-0.5 rounded-full border ${iaqBg(p)}`}>{p}%</span>
+                          <button onClick={()=>{const u=simulados.filter(x=>x.id!==s.id);setSimulados(u);sv("js6_sims",u);}} className="text-gray-200 hover:text-red-400">✕</button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </Card>
+
+            {/* Modal do simulado — inline styles para evitar bugs Tailwind */}
+            {simModal&&(
+              <div style={{position:"fixed",top:0,left:0,right:0,bottom:0,background:"rgba(0,0,0,0.6)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:9999,padding:16}}>
+                <div style={{background:"white",borderRadius:20,padding:24,width:"100%",maxWidth:380,boxShadow:"0 24px 80px rgba(0,0,0,0.3)"}}>
+                  <h3 style={{fontFamily:"sans-serif",fontWeight:700,color:"#1e293b",marginBottom:8,fontSize:18}}>🏆 Registrar Simulado</h3>
+                  <p style={{fontFamily:"sans-serif",color:"#64748b",fontSize:13,marginBottom:16}}>20 questões — quantas você acertou?</p>
+                  <label style={{fontFamily:"sans-serif",fontSize:11,color:"#94a3b8",textTransform:"uppercase",letterSpacing:1}}>Acertos (de 20)</label>
+                  <input type="number" min="0" max="20" placeholder="0 a 20"
+                    value={formSim.acertos} onChange={e=>setFormSim({...formSim,acertos:e.target.value})}
+                    style={{display:"block",width:"100%",border:"2px solid #e2e8f0",borderRadius:12,padding:"12px 16px",fontSize:28,fontWeight:700,textAlign:"center",marginTop:6,marginBottom:8,outline:"none",boxSizing:"border-box"}}
+                  />
+                  <SimIAQ acertos={formSim.acertos}/>
+                  <label style={{fontFamily:"sans-serif",fontSize:11,color:"#94a3b8",textTransform:"uppercase",letterSpacing:1,display:"block",marginTop:12}}>Observação (opcional)</label>
+                  <input type="text" placeholder="Ex: Dificuldade em Penal..."
+                    value={formSim.nota} onChange={e=>setFormSim({...formSim,nota:e.target.value})}
+                    style={{display:"block",width:"100%",border:"1px solid #e2e8f0",borderRadius:10,padding:"10px 14px",fontSize:14,marginTop:6,marginBottom:20,outline:"none",boxSizing:"border-box",fontFamily:"sans-serif"}}
+                  />
+                  <div style={{display:"flex",gap:10}}>
+                    <button onClick={concluirSimulado}
+                      style={{flex:1,background:"#0f2744",color:"white",border:"none",borderRadius:12,padding:14,fontSize:15,fontWeight:700,cursor:"pointer",fontFamily:"sans-serif"}}>
+                      Salvar resultado
+                    </button>
+                    <button onClick={()=>setSimModal(false)}
+                      style={{padding:"14px 20px",borderRadius:12,border:"1px solid #e2e8f0",background:"white",color:"#64748b",fontSize:14,cursor:"pointer",fontFamily:"sans-serif"}}>
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ══ EDITAL ══ */}
+        {aba==="edital"&&(
+          <div className="p-6 max-w-4xl mx-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold text-gray-800">📋 {planName}</h2>
+              <span className="text-sm text-gray-500 font-sans">{stats.totalH.toFixed(0)}h · {active.length} matérias</span>
+            </div>
+            <div className="space-y-3">
+              {active.map(disc=>{
+                const total=dTot(disc); let feito=0;
+                disc.topicos.forEach(t=>{if(doneE[t.id])feito+=t.e+t.r; if(doneEx[t.id])feito+=t.ex;});
+                const p=total>0?feito/total*100:0;
+                const isOpen=expanded===disc.id;
+                return(
+                  <div key={disc.id} className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                    <button className="w-full flex items-center gap-3 px-5 py-3.5 text-left" style={{background:disc.cor}} onClick={()=>setExpanded(isOpen?null:disc.id)}>
+                      <span className="text-white font-bold font-sans flex-1">{disc.emoji} {disc.d}</span>
+                      <span className="text-white/70 text-xs font-sans">{total.toFixed(0)}h</span>
+                      <span className="text-amber-200 font-bold text-sm">{p.toFixed(0)}%</span>
+                      <a href={disc.qc} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()} className="text-white/80 border border-white/30 text-xs px-2 py-0.5 rounded font-sans">📝</a>
+                      <a href={YT_DISC[disc.id]||yt(disc.d)} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()} title="Aulas CEISC no YouTube" className="bg-red-600 text-white text-xs px-2 py-0.5 rounded font-sans">▶ YT</a>
+                      <span className="text-white/60 ml-1">{isOpen?"▲":"▼"}</span>
+                    </button>
+                    {isOpen&&(
+                      <div>
+                        <div className="grid grid-cols-12 text-xs font-sans text-gray-400 px-5 py-2 bg-gray-50 border-b border-gray-100">
+                          <span className="col-span-5">Tópico</span>
+                          <span className="col-span-1 text-center">Est.</span>
+                          <span className="col-span-1 text-center">Rev.</span>
+                          <span className="col-span-1 text-center">Ex.</span>
+                          <span className="col-span-2 text-center">✓ Estudei</span>
+                          <span className="col-span-2 text-center">✓ Exerc.</span>
+                        </div>
+                        {disc.topicos.map((t,idx)=>{
+                          const eOk=doneE[t.id],exOk=doneEx[t.id];
+                          return(
+                            <div key={t.id} className={`grid grid-cols-12 px-5 py-2.5 border-b border-gray-50 hover:bg-blue-50/30 ${idx%2===0?"":"bg-gray-50/30"}`}>
+                              <div className="col-span-5 flex flex-col justify-center gap-1">
+                                <p className="text-sm text-gray-800 font-sans leading-tight">{t.n}</p>
+                                <div className="flex gap-1 mt-1">
+                                  <a href={yt(disc.d,t.n)} target="_blank" rel="noopener noreferrer" title={`Assistir aula CEISC: ${t.n}`} className="text-xs bg-red-600 text-white px-1.5 py-0.5 rounded font-sans">▶ YT</a>
+                                  <a href={qcTopico(t.n)} target="_blank" rel="noopener noreferrer" title={`Questões OAB: ${t.n}`} className="text-xs text-white px-1.5 py-0.5 rounded font-sans" style={{background:"#1a5276"}}>📝 QC</a>
+                                </div>
+                              </div>
+                              <span className="col-span-1 text-center text-xs font-sans text-blue-700 font-bold flex items-center justify-center">{t.e}h</span>
+                              <span className="col-span-1 text-center text-xs font-sans text-amber-600 font-bold flex items-center justify-center">{t.r}h</span>
+                              <span className="col-span-1 text-center text-xs font-sans text-red-600 font-bold flex items-center justify-center">{t.ex}h</span>
+                              <div className="col-span-2 flex items-center justify-center">
+                                <button onClick={()=>toggleE(t.id)} className={`w-7 h-7 rounded-full border-2 flex items-center justify-center text-xs font-bold transition-all ${eOk?"bg-emerald-500 border-emerald-500 text-white":"border-gray-300 hover:border-emerald-400"}`}>{eOk?"✓":""}</button>
+                              </div>
+                              <div className="col-span-2 flex items-center justify-center">
+                                <button onClick={()=>toggleEx(t.id)} className={`w-7 h-7 rounded-full border-2 flex items-center justify-center text-xs font-bold transition-all ${exOk?"bg-blue-500 border-blue-500 text-white":"border-gray-300 hover:border-blue-400"}`}>{exOk?"✓":""}</button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                        <div className="px-5 py-3 bg-gray-50 flex gap-3 flex-wrap">
+                          <button onClick={()=>{const u={...doneE};disc.topicos.forEach(t=>{u[t.id]=true;});setDoneE(u);sv("js6_e",u);}} className="text-xs font-sans text-white px-3 py-1.5 rounded-lg" style={{background:disc.cor}}>✓ Marcar toda disciplina como Estudada</button>
+                          <button onClick={()=>{const u={...doneEx};disc.topicos.forEach(t=>{u[t.id]=true;});setDoneEx(u);sv("js6_ex",u);}} className="text-xs font-sans text-white px-3 py-1.5 rounded-lg" style={{background:"#1a5276"}}>✓ Marcar todos Exercícios</button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* ══ REGISTRAR ══ */}
+        {aba==="registrar"&&(
+          <div className="p-6 max-w-3xl mx-auto">
+            <h2 className="text-xl font-bold text-gray-800 mb-5">⏱ Registrar Sessão de Estudo</h2>
+            <Card className="p-5 mb-5">
+              <h3 className="font-bold text-gray-800 mb-4 font-sans text-sm">+ Adicionar horas de hoje</h3>
+              <div className="grid grid-cols-2 gap-3 mb-3">
+                <div>
+                  <label className="text-xs text-gray-400 font-sans uppercase tracking-wide">Disciplina</label>
+                  <select className="w-full border border-gray-200 rounded-lg p-2 text-sm mt-1 font-sans" value={formLog.disc} onChange={e=>setFormLog({...formLog,disc:e.target.value})}>
+                    {active.map(d=><option key={d.id}>{d.d}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs text-gray-400 font-sans uppercase tracking-wide">Horas</label>
+                  <input type="number" step="0.5" min="0.5" max="12" className="w-full border border-gray-200 rounded-lg p-2 text-sm mt-1 font-sans" placeholder="Ex: 1.5" value={formLog.horas} onChange={e=>setFormLog({...formLog,horas:e.target.value})}/>
+                </div>
+                <div className="col-span-2">
+                  <label className="text-xs text-gray-400 font-sans uppercase tracking-wide">Nota (opcional)</label>
+                  <input className="w-full border border-gray-200 rounded-lg p-2 text-sm mt-1 font-sans" placeholder="Ex: Revisei contratos..." value={formLog.nota} onChange={e=>setFormLog({...formLog,nota:e.target.value})}/>
+                </div>
+              </div>
+              {logErr&&<p className="text-red-500 text-xs font-sans mb-2">{logErr}</p>}
+              <button onClick={addLog} className="text-white px-5 py-2 rounded-lg text-sm font-sans font-semibold" style={{background:"#0f2744"}}>Registrar →</button>
+            </Card>
+            {studyLog.filter(l=>l.date===hojeKey).length>0&&(
+              <Card className="p-4 mb-4">
+                <h3 className="font-bold text-gray-800 mb-3 font-sans text-sm">Hoje — {horasHoje.toFixed(1)}h</h3>
+                <div className="space-y-1.5">
+                  {studyLog.filter(l=>l.date===hojeKey).map(l=>(
+                    <div key={l.id} className="flex items-center gap-3 text-xs font-sans bg-blue-50 rounded-lg px-3 py-2">
+                      <span className="font-semibold text-blue-800">{l.disc.replace("Direito ","D. ").replace("Processo ","P. ")}</span>
+                      <span className="text-amber-600 font-bold">{l.horas}h</span>
+                      {l.nota&&<span className="text-gray-500 flex-1 truncate">{l.nota}</span>}
+                      <button onClick={()=>{const u=studyLog.filter(x=>x.id!==l.id);setLog(u);sv("js6_log",u);}} className="text-gray-300 hover:text-red-400">✕</button>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            )}
+            <Card className="p-4">
+              <h3 className="font-bold text-gray-800 mb-3 font-sans text-sm">Histórico recente</h3>
+              {studyLog.length===0?<p className="text-gray-300 text-sm font-sans text-center py-4">Nenhum registro ainda</p>:(
+                <div className="space-y-1 max-h-60 overflow-auto">
+                  {[...studyLog].reverse().slice(0,30).map(l=>(
+                    <div key={l.id} className="flex items-center gap-2 text-xs font-sans border-b border-gray-50 py-1">
+                      <span className="text-gray-400 w-20">{l.date}</span>
+                      <span className="flex-1 text-gray-700 truncate">{l.disc.replace("Direito ","D. ").replace("Processo ","P. ")}</span>
+                      <span className="text-amber-600 font-bold">{l.horas}h</span>
+                      {l.nota&&<span className="text-gray-400 truncate max-w-24">{l.nota}</span>}
+                      <button onClick={()=>{const u=studyLog.filter(x=>x.id!==l.id);setLog(u);sv("js6_log",u);}} className="text-gray-200 hover:text-red-400">✕</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </div>
+        )}
+
+        {/* ══ QUESTÕES ══ */}
+        {aba==="questoes"&&(
+          <div className="p-6 max-w-4xl mx-auto">
+            <h2 className="text-xl font-bold text-gray-800 mb-5">✅ Questões e IAQ</h2>
+            <div className="grid grid-cols-4 gap-4 mb-5">
+              {[{l:"Total",v:qStats.total,c:"text-blue-900"},{l:"Acertos",v:qStats.acertos,c:"text-emerald-600"},{l:"Erros",v:qStats.total-qStats.acertos,c:"text-red-600"},{l:"IAQ",v:`${qStats.iaq}%`,c:qStats.iaq>=70?"text-emerald-600":qStats.iaq>=50?"text-amber-500":"text-red-500"}].map(c=>(
+                <Card key={c.l} className="p-5 text-center"><p className="text-xs text-gray-400 font-sans uppercase tracking-wide mb-1">{c.l}</p><p className={`text-4xl font-bold ${c.c}`}>{c.v}</p></Card>
+              ))}
+            </div>
+            <Card className="p-5 mb-5">
+              <h3 className="font-bold text-gray-800 mb-4 font-sans text-sm">+ Lançar Questões</h3>
+              <div className="grid grid-cols-2 gap-3 mb-3">
+                <div><label className="text-xs text-gray-400 font-sans uppercase tracking-wide">Disciplina</label>
+                  <select className="w-full border border-gray-200 rounded-lg p-2 text-sm mt-1 font-sans" value={formQ.disc} onChange={e=>setFormQ({...formQ,disc:e.target.value})}>
+                    {active.map(d=><option key={d.id}>{d.d}</option>)}</select></div>
+                <div><label className="text-xs text-gray-400 font-sans uppercase tracking-wide">Assunto</label>
+                  <input className="w-full border border-gray-200 rounded-lg p-2 text-sm mt-1 font-sans" placeholder="Ex: Contratos" value={formQ.assunto} onChange={e=>setFormQ({...formQ,assunto:e.target.value})}/></div>
+                <div><label className="text-xs text-gray-400 font-sans uppercase tracking-wide">Total</label>
+                  <input type="number" min="1" className="w-full border border-gray-200 rounded-lg p-2 text-sm mt-1 font-sans" placeholder="Ex: 10" value={formQ.total} onChange={e=>setFormQ({...formQ,total:e.target.value})}/></div>
+                <div><label className="text-xs text-gray-400 font-sans uppercase tracking-wide">Acertos</label>
+                  <input type="number" min="0" className="w-full border border-gray-200 rounded-lg p-2 text-sm mt-1 font-sans" placeholder="Ex: 7" value={formQ.acertos} onChange={e=>setFormQ({...formQ,acertos:e.target.value})}/></div>
+              </div>
+              {formErr&&<p className="text-red-500 text-xs font-sans mb-2">{formErr}</p>}
+              <div className="flex gap-3 flex-wrap">
+                <button onClick={addQ} className="text-white px-5 py-2 rounded-lg text-sm font-sans font-semibold" style={{background:"#0f2744"}}>Lançar →</button>
+                <a href={active.find(d=>d.d===formQ.disc)?.qc||QC_GERAL} target="_blank" rel="noopener noreferrer" className="text-xs text-white px-4 py-2 rounded-lg font-sans font-semibold" style={{background:"#1a5276"}}>📝 Qconcursos OAB</a>
+              </div>
+            </Card>
+            <div className="grid grid-cols-2 gap-4">
+              <Card className="p-4">
+                <h3 className="font-bold text-gray-800 mb-3 font-sans text-sm">IAQ por Disciplina</h3>
+                <div className="space-y-2">
+                  {Object.entries(qStats.by).sort(([,a],[,b])=>(b.acertos/b.total)-(a.acertos/a.total)).map(([disc,s])=>{
+                    const p=Math.round(s.acertos/s.total*100);
+                    return(<div key={disc} className="flex items-center gap-2 text-xs font-sans">
+                      <span className="flex-1 text-gray-700 truncate">{disc.replace("Direito ","D. ").replace("Processo ","P. ")}</span>
+                      <span className="text-gray-500">{s.total}q</span>
+                      <span className={`font-bold px-2 py-0.5 rounded-full border ${iaqBg(p)}`}>{p}%</span>
+                    </div>);
+                  })}
+                  {Object.keys(qStats.by).length===0&&<p className="text-gray-300 text-sm text-center py-4">Lance questões para ver o IAQ</p>}
+                </div>
+              </Card>
+              <Card className="p-4">
+                <h3 className="font-bold text-gray-800 mb-3 font-sans text-sm">Histórico</h3>
+                <div className="space-y-1 max-h-72 overflow-auto">
+                  {[...questoes].reverse().slice(0,20).map(q=>{
+                    const p=Math.round(Number(q.acertos)/Number(q.total)*100);
+                    return(<div key={q.id} className="flex items-center gap-2 text-xs font-sans border-b border-gray-50 py-1">
+                      <span className="text-gray-400 w-16">{q.date}</span>
+                      <span className="flex-1 truncate text-gray-600">{q.disc.replace("Direito ","D. ").replace("Processo ","P. ")}{q.assunto?` · ${q.assunto}`:""}</span>
+                      <span className="text-gray-500">{q.acertos}/{q.total}</span>
+                      <span className={`font-bold px-1.5 py-0.5 rounded-full border text-xs ${iaqBg(p)}`}>{p}%</span>
+                      <button onClick={()=>{const u=questoes.filter(x=>x.id!==q.id);setQ(u);sv("js6_q",u);}} className="text-gray-200 hover:text-red-400">✕</button>
+                    </div>);
+                  })}
+                  {questoes.length===0&&<p className="text-gray-300 text-sm text-center py-4">Nenhuma questão</p>}
+                </div>
+              </Card>
+            </div>
+          </div>
+        )}
+
+        {/* ══ DESEMPENHO ══ */}
+        {aba==="desempenho"&&(
+          <div className="p-6 max-w-4xl mx-auto">
+            <h2 className="text-xl font-bold text-gray-800 mb-5">📊 Desempenho</h2>
+            <Card className="p-5 mb-4">
+              <h3 className="font-bold text-gray-800 mb-3 font-sans text-sm">Horas por Dia — últimos 14 dias</h3>
+              {studyLog.length===0?<p className="text-gray-300 text-sm text-center py-8 font-sans">Registre sessões de estudo para ver o gráfico</p>:(
+                <ResponsiveContainer width="100%" height={180}>
+                  <BarChart data={paceChart} margin={{top:5,right:10,left:-20,bottom:5}}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0"/>
+                    <XAxis dataKey="dia" tick={{fontSize:9,fontFamily:"sans-serif"}}/>
+                    <YAxis tick={{fontSize:9}}/>
+                    <Tooltip formatter={v=>[`${v}h`,"Horas"]}/>
+                    <Bar dataKey="h" radius={[4,4,0,0]}>
+                      {paceChart.map((e,idx)=><Cell key={idx} fill={e.h>=mediaDisponib?"#059669":e.h>0?"#d97706":"#e5e7eb"}/>)}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
+              <div className="flex gap-4 mt-1 text-xs font-sans justify-center">
+                <span className="text-emerald-600">■ Meta atingida</span><span className="text-amber-500">■ Abaixo</span><span className="text-gray-300">■ Sem estudo</span>
+              </div>
+            </Card>
+            <Card className="p-5 mb-4">
+              <h3 className="font-bold text-gray-800 mb-3 font-sans text-sm">📅 Projeção: e se eu estudar...</h3>
+              <div className="grid grid-cols-5 gap-2">
+                {[1,1.5,2,3,4].map(h=>{
+                  const diasProj=Math.ceil(stats.restH/(h*7/7));
+                  return(
+                    <div key={h} className={`rounded-xl p-3 text-center border-2 ${Math.abs(h-mediaDisponib)<0.1?"border-amber-400 bg-amber-50":"border-gray-100"}`}>
+                      <div className="text-lg font-bold text-blue-900">{h}h/dia</div>
+                      <div className="text-2xl font-bold text-amber-600 mt-1">{Math.ceil(stats.restH/h)}d</div>
+                      <div className="text-xs text-gray-500 font-sans">{fmt(addDays(new Date(),Math.ceil(stats.restH/h)))}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+            <Card className="p-5">
+              <h3 className="font-bold text-gray-800 mb-3 font-sans text-sm">Status por Disciplina</h3>
+              <table className="w-full text-xs font-sans">
+                <thead><tr style={{background:"#0f2744"}} className="text-white text-xs">
+                  <th className="p-2 text-left rounded-l-lg">Disciplina</th>
+                  <th className="p-2 text-center">Tópicos</th>
+                  <th className="p-2 text-center">H. rest.</th>
+                  <th className="p-2 text-center">Progresso</th>
+                  <th className="p-2 text-center">IAQ</th>
+                  <th className="p-2 text-center rounded-r-lg">Status</th>
+                </tr></thead>
+                <tbody>
+                  {active.map((disc,i)=>{
+                    const total=dTot(disc); let feito=0;
+                    disc.topicos.forEach(t=>{if(doneE[t.id])feito+=t.e+t.r; if(doneEx[t.id])feito+=t.ex;});
+                    const p=total>0?Math.round(feito/total*100):0, rest=total-feito;
+                    const ok=disc.topicos.filter(t=>doneE[t.id]&&doneEx[t.id]).length;
+                    const qs=qStats.by[disc.d], iaq=qs?Math.round(qs.acertos/qs.total*100):null;
+                    return(
+                      <tr key={disc.id} className={`border-b border-gray-50 ${i%2===0?"bg-gray-50/30":""}`}>
+                        <td className="p-2 font-medium text-gray-800">{disc.emoji} {disc.d.replace("Direito ","D. ").replace("Processo ","P. ")}</td>
+                        <td className="p-2 text-center">{ok}/{disc.topicos.length}</td>
+                        <td className="p-2 text-center text-amber-600 font-bold">{rest.toFixed(0)}h</td>
+                        <td className="p-2 text-center">
+                          <div className="flex items-center gap-1">
+                            <div className="flex-1 bg-gray-100 rounded-full h-1.5 overflow-hidden"><div className="h-1.5 rounded-full" style={{width:`${p}%`,background:disc.cor}}/></div>
+                            <span className={`font-bold ${pctClr(p)}`}>{p}%</span>
+                          </div>
+                        </td>
+                        <td className="p-2 text-center">{iaq!==null?<span className={`font-bold px-1.5 py-0.5 rounded-full border text-xs ${iaqBg(iaq)}`}>{iaq}%</span>:<span className="text-gray-300">—</span>}</td>
+                        <td className="p-2 text-center"><span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${p>=80?"bg-emerald-100 text-emerald-700":p>=40?"bg-amber-100 text-amber-700":"bg-red-100 text-red-700"}`}>{p>=80?"✅ OK":p>=40?"⚠️ Em andamento":"❌ Pendente"}</span></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </Card>
+          </div>
+        )}
+
+        {/* ══ PERSONALIZAR ══ */}
+        {aba==="personalizar"&&(
+          <div className="p-6 max-w-4xl mx-auto">
+            <h2 className="text-xl font-bold text-gray-800 mb-1">🎨 Personalizar Cronograma</h2>
+            <p className="text-sm text-gray-500 font-sans mb-6">Configure as matérias e o tempo disponível. O prazo recalcula automaticamente.</p>
+
+            {/* ── SEÇÃO 1: Nome do Plano ── */}
+            <Card className="p-5 mb-5">
+              <h3 className="font-bold text-gray-800 mb-3 font-sans text-sm">📌 Nome do Plano</h3>
+              <input className="w-full border-2 border-gray-200 rounded-xl p-3 font-sans text-gray-800 focus:outline-none focus:border-amber-400"
+                     placeholder="Ex: OAB 1ª Fase, Concurso Federal, Faculdade..." value={planName}
+                     onChange={e=>{setPlanName(e.target.value); sv("js6_name",e.target.value);}}/>
+            </Card>
+
+            {/* ── SEÇÃO 2: Presets ── */}
+            <Card className="p-5 mb-5">
+              <h3 className="font-bold text-gray-800 mb-3 font-sans text-sm">⚡ Seleção Rápida — Presets</h3>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {PRESETS.filter(p=>p.ids.length>0).map(p=>{
+                  const ativo = p.ids.length===selectedIds.size && p.ids.every(id=>selectedIds.has(id));
+                  return(
+                    <button key={p.id} onClick={()=>applyPreset(p)}
+                            className={`text-left px-4 py-3 rounded-xl border-2 transition-all ${ativo?"border-amber-400 bg-amber-50":"border-gray-200 bg-white hover:border-blue-300"}`}>
+                      <div className="text-lg mb-0.5">{p.icon}</div>
+                      <div className="font-bold text-gray-800 font-sans text-xs leading-tight">{p.label}</div>
+                      <div className="text-xs text-gray-400 font-sans mt-0.5">{p.ids.length} matérias</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </Card>
+
+            {/* ── SEÇÃO 3: Disponibilidade por dia ── */}
+            <Card className="p-5 mb-5">
+              <h3 className="font-bold text-gray-800 mb-1 font-sans text-sm">⏰ Tempo Disponível por Dia</h3>
+              <p className="text-xs text-gray-400 font-sans mb-4">Defina quantas horas você consegue estudar em cada dia da semana.</p>
+
+              <div className="grid grid-cols-7 gap-2 mb-4">
+                {DIAS_SEMANA.map(dia=>(
+                  <div key={dia.key} className={`rounded-xl p-3 text-center border-2 transition-all ${disponib[dia.key]>0?"border-blue-900 bg-blue-50":"border-gray-100 bg-gray-50"}`}>
+                    <div className="text-xs font-bold text-gray-600 font-sans mb-2">{dia.short}</div>
+                    <div className="text-2xl font-bold text-blue-900 mb-2">{disponib[dia.key]}h</div>
+                    <input type="range" min="0" max="8" step="0.5" value={disponib[dia.key]}
+                           onChange={e=>updateDisponib(dia.key, e.target.value)}
+                           className="w-full accent-blue-900" style={{height:"4px"}}/>
+                    <div className="flex justify-between text-xs text-gray-300 font-sans mt-1">
+                      <span>0</span><span>8h</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Resumo da disponibilidade */}
+              <div className="grid grid-cols-3 gap-3 mt-2">
+                <div className="bg-blue-50 border border-blue-100 rounded-xl p-3 text-center">
+                  <div className="text-xs text-blue-500 font-sans">Total semanal</div>
+                  <div className="text-2xl font-bold text-blue-900">{horasSemana}h</div>
+                  <div className="text-xs text-blue-400 font-sans">por semana</div>
+                </div>
+                <div className="bg-amber-50 border border-amber-100 rounded-xl p-3 text-center">
+                  <div className="text-xs text-amber-500 font-sans">Média diária</div>
+                  <div className="text-2xl font-bold text-amber-700">{mediaDisponib}h</div>
+                  <div className="text-xs text-amber-400 font-sans">por dia</div>
+                </div>
+                <div className="rounded-xl p-3 text-center" style={{background:"#0f2744"}}>
+                  <div className="text-xs text-blue-300 font-sans">Prazo estimado</div>
+                  <div className="text-2xl font-bold text-amber-300">{prazo.dias}d</div>
+                  <div className="text-xs text-blue-400 font-sans">{prazo.data}</div>
+                </div>
+              </div>
+
+              {/* Atalhos rápidos */}
+              <div className="mt-4">
+                <p className="text-xs text-gray-400 font-sans mb-2">Atalhos:</p>
+                <div className="flex gap-2 flex-wrap">
+                  {[
+                    {label:"Só Dias Úteis (2h)",  vals:{seg:2,ter:2,qua:2,qui:2,sex:2,sab:0,dom:0}},
+                    {label:"Dias Úteis + Sábado",  vals:{seg:2,ter:2,qua:2,qui:2,sex:2,sab:3,dom:0}},
+                    {label:"Todos os dias (2h)",   vals:{seg:2,ter:2,qua:2,qui:2,sex:2,sab:2,dom:2}},
+                    {label:"Intensivo (4h/dia)",   vals:{seg:4,ter:4,qua:4,qui:4,sex:4,sab:4,dom:2}},
+                  ].map(a=>(
+                    <button key={a.label} onClick={()=>{setDisponib(a.vals); sv("js6_disp",a.vals);}}
+                            className="text-xs font-sans border border-gray-200 bg-white px-3 py-1.5 rounded-lg hover:border-blue-400 hover:text-blue-700 transition-colors">
+                      {a.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </Card>
+
+            {/* ── SEÇÃO 4: Matérias ── */}
+            <Card className="p-5 mb-5">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="font-bold text-gray-800 font-sans text-sm">📚 Matérias Incluídas no Plano</h3>
+                  <p className="text-xs text-gray-400 font-sans mt-0.5">{selectedIds.size} de {EDITAL.length} selecionadas · {stats.totalH.toFixed(0)}h totais</p>
+                </div>
+                <div className="flex gap-2">
+                  <button onClick={()=>{const u=new Set(EDITAL.map(d=>d.id));setSelIds(u);sv("js6_sel",[...u]);}} className="text-xs font-sans border border-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-50">Selecionar tudo</button>
+                  <button onClick={()=>{setSelIds(new Set());sv("js6_sel",[]);}} className="text-xs font-sans border border-red-200 text-red-500 px-3 py-1.5 rounded-lg hover:bg-red-50">Limpar</button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {EDITAL.map(disc=>{
+                  const sel = selectedIds.has(disc.id);
+                  const total = dTot(disc); let feito=0;
+                  disc.topicos.forEach(t=>{if(doneE[t.id])feito+=t.e+t.r; if(doneEx[t.id])feito+=t.ex;});
+                  const p = total>0?feito/total*100:0;
+                  return(
+                    <button key={disc.id} onClick={()=>toggleDisc(disc.id)}
+                            className={`relative text-left p-4 rounded-xl border-2 transition-all ${sel?"border-2 text-white":"border-gray-200 bg-white hover:border-gray-300 opacity-60"}`}
+                            style={sel?{borderColor:disc.cor,background:disc.cor}:{borderColor:"#e5e7eb"}}>
+                      <div className="text-xl mb-1">{disc.emoji}</div>
+                      <div className={`font-bold text-sm font-sans leading-tight ${sel?"text-white":"text-gray-800"}`}>
+                        {disc.d.replace("Direito ","D. ").replace("Processo ","P. ")}
+                      </div>
+                      <div className={`text-xs mt-1 font-sans ${sel?"text-white/80":"text-gray-400"}`}>{total.toFixed(0)}h · {disc.topicos.length} tópicos</div>
+                      {sel&&p>0&&(
+                        <div className="mt-2 bg-white/20 rounded-full h-1.5 overflow-hidden">
+                          <div className="h-1.5 rounded-full bg-white/80" style={{width:`${p}%`}}/>
+                        </div>
+                      )}
+                      {sel&&(
+                        <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-white/30 flex items-center justify-center">
+                          <span className="text-white text-xs font-bold">✓</span>
+                        </div>
+                      )}
+                      {!sel&&(
+                        <div className="absolute top-2 right-2 w-5 h-5 rounded-full border-2 border-gray-300"/>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </Card>
+
+            {/* ── SEÇÃO 5: Resumo final + Botão Salvar ── */}
+            <div className="rounded-2xl p-5 text-white" style={{background:"linear-gradient(135deg,#0f172a,#1e3a5f)"}}>
+              <h3 className="font-bold mb-4 font-sans text-sm">📊 Resumo do seu Plano Personalizado</h3>
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                {[
+                  {label:"Matérias",value:selectedIds.size},
+                  {label:"Total de Horas",value:`${stats.totalH.toFixed(0)}h`},
+                  {label:"Disponibilidade",value:`${mediaDisponib}h/dia`},
+                  {label:"Prazo Estimado",value:`${prazo.dias} dias`},
+                ].map(s=>(
+                  <div key={s.label} className="bg-white/10 rounded-xl p-3 text-center">
+                    <div className="text-xs text-blue-200 font-sans">{s.label}</div>
+                    <div className="text-2xl font-bold text-amber-300 mt-1">{s.value}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-4 bg-black/20 rounded-xl p-3 text-center">
+                <p className="text-blue-200 text-xs font-sans">📅 Data estimada de conclusão</p>
+                <p className="text-2xl font-bold text-amber-300 mt-1">{prazo.data}</p>
+                <p className="text-blue-200 text-xs font-sans mt-1">Com {horasSemana}h por semana · {mediaDisponib}h/dia em média</p>
+              </div>
+
+              {/* Botão Salvar */}
+              {salvandoPlano&&<div style={{background:"rgba(255,255,255,0.1)",borderRadius:10,padding:"10px 16px",fontFamily:"sans-serif",fontSize:13,color:"white",textAlign:"center",marginTop:16}}>{salvandoPlano}</div>}
+              <div style={{display:"flex",gap:12,marginTop:16}}>
+                <button onClick={async()=>{
+                  setSalvandoPlano("⏳ Salvando...");
+                  try{
+                    // Salvar em chaves individuais (compatibilidade)
+                    await sv("js6_sel",[...selectedIds]);
+                    await sv("js6_name",planName);
+                    await sv("js6_disp",disponib);
+                    // Salvar config centralizado (fonte de verdade)
+                    svConfig(selectedIds, planName, disponib, prazo.dias);
+                    // Esconder onboarding se estava mostrando
+                    setShowOnboarding(false);
+                    setSalvandoPlano("✅ Plano salvo! Missões e calendário atualizados.");
+                    setTimeout(()=>{setSalvandoPlano(""); setAba("dashboard");},2000);
+                  }catch(e){setSalvandoPlano("❌ Erro ao salvar: "+(e.message||"verifique sua conexão"));}
+                }} style={{flex:1,background:"#6366f1",color:"white",border:"none",borderRadius:12,padding:14,fontFamily:"sans-serif",fontWeight:700,fontSize:14,cursor:"pointer"}}>
+                  💾 Salvar alterações
+                </button>
+                <button onClick={()=>{setSalvandoPlano(""); setAba("dashboard");}} style={{background:"rgba(255,255,255,0.1)",color:"white",border:"1.5px solid rgba(255,255,255,0.2)",borderRadius:12,padding:"14px 20px",fontFamily:"sans-serif",fontWeight:600,fontSize:14,cursor:"pointer"}}>
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ══ CALENDÁRIO ══ */}
+        {aba==="calendario"&&(
+          <div className="p-6 max-w-5xl mx-auto">
+            <CalendarioMissoes active={active} disponib={disponib} doneE={doneE} doneEx={doneEx} studyLog={studyLog} gerarMissoesDia={gerarMissoesDia}
+              dataInicio={dataInicioCron||isoD(new Date())} dataFim={dataFimCron||isoD(addDays(new Date(), prazo.dias))}
+              planoDias={planoDias}/>
+          </div>
+        )}
+
+        {/* ══ PERFIL ══ */}
+        {aba==="perfil"&&(
+          <div className="p-6 max-w-2xl mx-auto">
+            <h2 style={{fontFamily:"sans-serif",fontWeight:800,fontSize:20,color:"#0f172a",marginBottom:4}}>👤 Meu Perfil</h2>
+            <p style={{fontFamily:"sans-serif",fontSize:13,color:"#94a3b8",marginBottom:24}}>Gerencie seus dados e preferências da conta.</p>
+
+            {/* Avatar + info */}
+            <div style={{background:"white",borderRadius:20,padding:24,boxShadow:"0 2px 16px rgba(0,0,0,0.06)",marginBottom:20}}>
+              <div style={{display:"flex",alignItems:"center",gap:20,marginBottom:20}}>
+                <div style={{width:72,height:72,borderRadius:"50%",background:"linear-gradient(135deg,#6366f1,#8b5cf6)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:28,fontWeight:800,color:"white",flexShrink:0}}>
+                  {(perfilNome||perfilEmail||"?")[0].toUpperCase()}
+                </div>
+                <div>
+                  <div style={{fontFamily:"sans-serif",fontWeight:700,fontSize:18,color:"#0f172a"}}>{perfilNome||"Usuário"}</div>
+                  <div style={{fontFamily:"sans-serif",fontSize:13,color:"#94a3b8"}}>{perfilEmail}</div>
+                  <div style={{display:"inline-block",marginTop:6,background:"#dbeafe",color:"#1d4ed8",fontSize:11,fontFamily:"sans-serif",fontWeight:700,padding:"3px 10px",borderRadius:20}}>
+                    ✨ Plano Ativo
+                  </div>
+                </div>
+              </div>
+
+              {perfilMsg&&<div style={{background:perfilMsg.includes("✅")?"#d1fae5":"#fee2e2",border:`1.5px solid ${perfilMsg.includes("✅")?"#6ee7b7":"#fca5a5"}`,borderRadius:10,padding:"10px 14px",fontFamily:"sans-serif",fontSize:13,color:perfilMsg.includes("✅")?"#065f46":"#991b1b",marginBottom:16}}>{perfilMsg}</div>}
+
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
+                <div>
+                  <label style={{fontFamily:"sans-serif",fontSize:11,color:"#94a3b8",fontWeight:700,textTransform:"uppercase",letterSpacing:.8}}>Nome exibido</label>
+                  <input value={perfilNome} onChange={e=>setPerfilNome(e.target.value)}
+                    style={{display:"block",width:"100%",marginTop:5,padding:"10px 14px",border:"1.5px solid #e2e8f0",borderRadius:10,fontFamily:"sans-serif",fontSize:14,outline:"none",boxSizing:"border-box"}}/>
+                </div>
+                <div>
+                  <label style={{fontFamily:"sans-serif",fontSize:11,color:"#94a3b8",fontWeight:700,textTransform:"uppercase",letterSpacing:.8}}>E-mail</label>
+                  <input value={perfilEmail} disabled
+                    style={{display:"block",width:"100%",marginTop:5,padding:"10px 14px",border:"1.5px solid #e2e8f0",borderRadius:10,fontFamily:"sans-serif",fontSize:14,background:"#f8fafc",color:"#94a3b8",boxSizing:"border-box"}}/>
+                </div>
+              </div>
+              <button onClick={async()=>{
+                try{
+                  setPerfilMsg("");
+                  const {data:{user}} = await _sb.auth.getUser();
+                  if(!user)return;
+                  const {error} = await _sb.from("profiles").update({
+                    nome: perfilNome,
+                    nome_exibido: perfilNome,
+                    ultimo_acesso: new Date().toISOString()
+                  }).eq("id", user.id);
+                  if(error) throw error;
+                  setPerfilNomeExibido(perfilNome); // atualiza sidebar imediatamente
+                  setPerfilMsg("✅ Perfil atualizado com sucesso!");
+                }catch(e){setPerfilMsg("❌ Erro ao salvar: "+(e.message||"tente novamente"));}
+              }} style={{marginTop:16,background:"#6366f1",color:"white",border:"none",borderRadius:10,padding:"11px 24px",fontFamily:"sans-serif",fontWeight:700,fontSize:14,cursor:"pointer"}}>
+                💾 Salvar alterações
+              </button>
+            </div>
+
+            {/* Trocar senha */}
+            <div style={{background:"white",borderRadius:20,padding:24,boxShadow:"0 2px 16px rgba(0,0,0,0.06)",marginBottom:20}}>
+              <h3 style={{fontFamily:"sans-serif",fontWeight:700,fontSize:15,color:"#0f172a",marginBottom:16}}>🔑 Trocar Senha</h3>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14,marginBottom:14}}>
+                <div>
+                  <label style={{fontFamily:"sans-serif",fontSize:11,color:"#94a3b8",fontWeight:700,textTransform:"uppercase",letterSpacing:.8}}>Nova senha</label>
+                  <input type="password" value={novaSenha} onChange={e=>setNovaSenha(e.target.value)} placeholder="Mínimo 6 caracteres"
+                    style={{display:"block",width:"100%",marginTop:5,padding:"10px 14px",border:"1.5px solid #e2e8f0",borderRadius:10,fontFamily:"sans-serif",fontSize:14,outline:"none",boxSizing:"border-box"}}/>
+                </div>
+                <div>
+                  <label style={{fontFamily:"sans-serif",fontSize:11,color:"#94a3b8",fontWeight:700,textTransform:"uppercase",letterSpacing:.8}}>Confirmar senha</label>
+                  <input type="password" value={novaSenhaConf} onChange={e=>setNovaSenhaConf(e.target.value)} placeholder="Repita a senha"
+                    style={{display:"block",width:"100%",marginTop:5,padding:"10px 14px",border:"1.5px solid #e2e8f0",borderRadius:10,fontFamily:"sans-serif",fontSize:14,outline:"none",boxSizing:"border-box"}}/>
+                </div>
+              </div>
+              {senhaMsg&&<div style={{background:senhaMsg.includes("✅")?"#d1fae5":"#fee2e2",borderRadius:10,padding:"10px 14px",fontFamily:"sans-serif",fontSize:13,color:senhaMsg.includes("✅")?"#065f46":"#991b1b",marginBottom:12}}>{senhaMsg}</div>}
+              <button onClick={async()=>{
+                setSenhaMsg("");
+                if(novaSenha.length<6){setSenhaMsg("❌ Senha muito curta (mín. 6 caracteres)."); return;}
+                if(novaSenha!==novaSenhaConf){setSenhaMsg("❌ As senhas não coincidem."); return;}
+                const {error}=await _sb.auth.updateUser({password:novaSenha});
+                if(error)setSenhaMsg("❌ Erro ao atualizar senha.");
+                else{setSenhaMsg("✅ Senha atualizada!"); setNovaSenha(""); setNovaSenhaConf("");}
+              }} style={{background:"#0f172a",color:"white",border:"none",borderRadius:10,padding:"11px 24px",fontFamily:"sans-serif",fontWeight:700,fontSize:14,cursor:"pointer"}}>
+                🔑 Atualizar senha
+              </button>
+            </div>
+
+            {/* Sair */}
+            <div style={{background:"white",borderRadius:20,padding:20,boxShadow:"0 2px 16px rgba(0,0,0,0.06)"}}>
+              <h3 style={{fontFamily:"sans-serif",fontWeight:700,fontSize:14,color:"#ef4444",marginBottom:12}}>⚠️ Zona de risco</h3>
+              <p style={{fontFamily:"sans-serif",fontSize:13,color:"#94a3b8",marginBottom:14}}>Ao sair, você precisará fazer login novamente para acessar seus estudos.</p>
+              <button onClick={()=>window.location.reload()} style={{background:"#fee2e2",color:"#ef4444",border:"1.5px solid #fca5a5",borderRadius:10,padding:"10px 20px",fontFamily:"sans-serif",fontWeight:700,fontSize:13,cursor:"pointer"}}>
+                🚪 Sair da conta
+              </button>
+            </div>
+          </div>
+        )}
+
+      </div>
+    </div>
+  );
+}
+
+// ── Login ──────────────────────────────────────────────────────
+function Login({onLogin}) {
+  const [tab, setTab] = React.useState('login');
+  const [email,setEmail]=React.useState('');
+  const [pass,setPass]=React.useState('');
+  const [passConf,setPassConf]=React.useState('');
+  const [nome,setNome]=React.useState('');
+  const [telefone,setTelefone]=React.useState('');
+  const [intencaoUso,setIntencaoUso]=React.useState('oab');
+  const [cursoArea,setCursoArea]=React.useState('');
+  const [objetivo,setObjetivo]=React.useState('');
+  const [dataProva,setDataProva]=React.useState('');
+  const [err,setErr]=React.useState('');
+  const [ok,setOk]=React.useState('');
+  const [load,setLoad]=React.useState(false);
+
+  const [showPass, setShowPass] = React.useState(false);
+  const [showPassConf, setShowPassConf] = React.useState(false);
+
+  const entrar = async e => {
+    e.preventDefault(); setLoad(true); setErr(''); setOk('');
+    const {data, error} = await _sb.auth.signInWithPassword({email, password:pass});
+    if(error){
+      if(error.message?.includes('Invalid login')) setErr('❌ E-mail ou senha incorretos.');
+      else if(error.message?.includes('Email not confirmed')) setErr('📧 Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada.');
+      else if(error.message?.includes('network') || error.message?.includes('fetch')) setErr('🌐 Erro de conexão. Verifique sua internet.');
+      else setErr('❌ Erro ao entrar: ' + (error.message||'tente novamente'));
+      setLoad(false); return;
+    }
+    // Verificar status do usuário
+    const {data:prof} = await _sb.from('profiles').select('status,acesso_bloqueado,trial_ate,nome').eq('id',data.user.id).maybeSingle();
+    if(!prof){
+      // Profile não existe ainda, criar automaticamente
+      await _sb.from('profiles').upsert({id:data.user.id,email:data.user.email,nome:data.user.email.split('@')[0],status:'pendente',role:'user'});
+      await _sb.auth.signOut();
+      setOk('⏳ Sua conta está aguardando aprovação do administrador.');
+      setLoad(false); return;
+    }
+    if(prof.acesso_bloqueado||prof.status==='bloqueado'){
+      await _sb.auth.signOut(); setErr('🚫 Seu acesso está bloqueado. Entre em contato com o suporte.'); setLoad(false); return;
+    }
+    if(prof.status==='rejeitado'){
+      await _sb.auth.signOut(); setErr('❌ Sua conta foi rejeitada. Entre em contato com o suporte.'); setLoad(false); return;
+    }
+    if(prof.status==='pendente'){
+      await _sb.auth.signOut(); setOk('⏳ Cadastro recebido! Aguarde a aprovação do Método M.A.P.A.'); setLoad(false); return;
+    }
+    onLogin();
+  };
+
+  const cadastrar = async e => {
+    e.preventDefault(); setLoad(true); setErr(''); setOk('');
+    if(pass!==passConf){setErr('As senhas não coincidem.'); setLoad(false); return;}
+    if(pass.length<6){setErr('Senha mínimo 6 caracteres.'); setLoad(false); return;}
+    if(!nome.trim()){setErr('Informe seu nome completo.'); setLoad(false); return;}
+    const {error} = await _sb.auth.signUp({
+      email, password: pass,
+      options:{data:{nome,telefone,intencao_uso:intencaoUso,curso_area:cursoArea,objetivo,data_prova:dataProva}}
+    });
+    if(error){setErr(error.message||'Erro ao criar conta.'); setLoad(false);}
+    else{
+      setOk('✅ Cadastro enviado! Aguarde aprovação. Entraremos em contato em breve!');
+      setTab('login'); setPass(''); setPassConf(''); setNome(''); setTelefone('');
+      setLoad(false);
+    }
+  };
+
+  const inp={display:'block',width:'100%',padding:'11px 14px',border:'1.5px solid #e2e8f0',borderRadius:10,fontSize:13,outline:'none',fontFamily:'sans-serif',marginTop:5,boxSizing:'border-box'};
+  const lbl={fontSize:11,fontFamily:'sans-serif',color:'#64748b',fontWeight:700,textTransform:'uppercase',letterSpacing:.8,display:'block',marginTop:14};
+  const sf={fontFamily:'sans-serif'};
+
+  const intencoes=[
+    {v:'oab',l:'⚖️ OAB 1ª Fase'},{v:'faculdade',l:'🎓 Faculdade/Graduação'},
+    {v:'concurso',l:'🏛️ Concurso Público'},{v:'enem',l:'📝 ENEM'},
+    {v:'vestibular',l:'🎯 Vestibular'},{v:'pos',l:'📚 Pós-Graduação'},
+    {v:'livre',l:'✨ Estudos Livres'},{v:'outro',l:'📖 Outro'},
+  ];
+
+  return(
+    <div style={{minHeight:'100vh',background:'linear-gradient(135deg,#0a1628,#0f2744,#1a3a6e)',display:'flex',alignItems:'center',justifyContent:'center',padding:20}}>
+      <div style={{position:'fixed',top:0,left:0,right:0,padding:'20px 32px',display:'flex',alignItems:'center',gap:12}}>
+        <span style={{fontSize:28}}>🗺️</span>
+        <span style={{...sf,color:'white',fontWeight:800,fontSize:18}}>Método M.A.P.A</span>
+        <span style={{...sf,color:'rgba(255,255,255,0.4)',fontSize:13,marginLeft:8}}>Pare de estudar perdido. Siga o MAPA.</span>
+      </div>
+
+      <div style={{background:'white',borderRadius:24,padding:'32px 28px',width:'100%',maxWidth:480,boxShadow:'0 32px 80px rgba(0,0,0,.4)',maxHeight:'90vh',overflowY:'auto'}}>
+        <div style={{display:'flex',background:'#f1f5f9',borderRadius:12,padding:4,marginBottom:24}}>
+          {[['login','🔑 Entrar'],['cadastro','✨ Criar conta']].map(([id,label])=>(
+            <button key={id} onClick={()=>{setTab(id);setErr('');setOk('');}}
+              style={{flex:1,padding:'9px 0',borderRadius:9,border:'none',cursor:'pointer',...sf,fontWeight:700,fontSize:13,
+                background:tab===id?'white':'transparent',color:tab===id?'#0f172a':'#94a3b8',
+                boxShadow:tab===id?'0 2px 8px rgba(0,0,0,.08)':'none',transition:'all .2s'}}>
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {err&&<div style={{background:'#fee2e2',border:'1.5px solid #fca5a5',borderRadius:10,padding:'11px 14px',color:'#991b1b',fontSize:13,marginBottom:16,textAlign:'center',...sf}}>{err}</div>}
+        {ok&&<div style={{background:'#d1fae5',border:'1.5px solid #6ee7b7',borderRadius:10,padding:'11px 14px',color:'#065f46',fontSize:13,marginBottom:16,...sf}}>{ok}</div>}
+
+        {tab==='login'?(
+          <form onSubmit={entrar}>
+            <label style={lbl}>E-mail</label>
+            <input type="email" placeholder="seu@email.com" value={email} onChange={e=>setEmail(e.target.value)} required style={inp}/>
+            <label style={lbl}>Senha</label>
+            <div style={{position:"relative"}}>
+              <input type={showPass?"text":"password"} placeholder="••••••••" value={pass} onChange={e=>setPass(e.target.value)} required style={{...inp,paddingRight:44}}/>
+              <button type="button" onClick={()=>setShowPass(s=>!s)} style={{position:"absolute",right:12,top:"50%",transform:"translateY(-50%)",background:"none",border:"none",cursor:"pointer",fontSize:16,color:"#94a3b8",padding:0}}>
+                {showPass?"🙈":"👁️"}
+              </button>
+            </div>
+            <button type="submit" disabled={load}
+              style={{display:'block',width:'100%',background:'linear-gradient(135deg,#6366f1,#4f46e5)',color:'white',border:'none',borderRadius:12,padding:14,fontSize:15,fontWeight:700,cursor:load?'not-allowed':'pointer',marginTop:20,...sf,opacity:load?.6:1}}>
+              {load?'Verificando...':'Entrar →'}
+            </button>
+            <p style={{textAlign:'center',marginTop:14,color:'#94a3b8',fontSize:12,...sf}}>
+              Não tem conta? <button type="button" onClick={()=>setTab('cadastro')} style={{background:'none',border:'none',color:'#6366f1',fontWeight:700,cursor:'pointer',fontSize:12,...sf}}>Criar agora</button>
+            </p>
+          </form>
+        ):(
+          <form onSubmit={cadastrar}>
+            {/* Dados básicos */}
+            <div style={{background:'#f8fafc',borderRadius:12,padding:'14px 16px',marginBottom:16}}>
+              <div style={{...sf,fontSize:11,fontWeight:700,color:'#6366f1',textTransform:'uppercase',letterSpacing:.8,marginBottom:12}}>📋 Dados Pessoais</div>
+              <label style={{...lbl,marginTop:0}}>Nome completo *</label>
+              <input type="text" placeholder="Seu nome" value={nome} onChange={e=>setNome(e.target.value)} required style={inp}/>
+              <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}>
+                <div>
+                  <label style={lbl}>E-mail *</label>
+                  <input type="email" placeholder="seu@email.com" value={email} onChange={e=>setEmail(e.target.value)} required style={inp}/>
+                </div>
+                <div>
+                  <label style={lbl}>Telefone</label>
+                  <input type="tel" placeholder="(00) 00000-0000" value={telefone} onChange={e=>setTelefone(e.target.value)} style={inp}/>
+                </div>
+              </div>
+              <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}>
+                <div>
+                  <label style={lbl}>Senha *</label>
+                  <div style={{position:"relative"}}>
+                    <input type={showPass?"text":"password"} placeholder="Mínimo 6 caracteres" value={pass} onChange={e=>setPass(e.target.value)} required style={{...inp,paddingRight:44}}/>
+                    <button type="button" onClick={()=>setShowPass(s=>!s)} style={{position:"absolute",right:12,top:"50%",transform:"translateY(-50%)",background:"none",border:"none",cursor:"pointer",fontSize:16,color:"#94a3b8",padding:0}}>{showPass?"🙈":"👁️"}</button>
+                  </div>
+                </div>
+                <div>
+                  <label style={lbl}>Confirmar senha *</label>
+                  <div style={{position:"relative"}}>
+                    <input type={showPassConf?"text":"password"} placeholder="Repita a senha" value={passConf} onChange={e=>setPassConf(e.target.value)} required style={{...inp,paddingRight:44}}/>
+                    <button type="button" onClick={()=>setShowPassConf(s=>!s)} style={{position:"absolute",right:12,top:"50%",transform:"translateY(-50%)",background:"none",border:"none",cursor:"pointer",fontSize:16,color:"#94a3b8",padding:0}}>{showPassConf?"🙈":"👁️"}</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Perfil de estudo */}
+            <div style={{background:'#f8fafc',borderRadius:12,padding:'14px 16px',marginBottom:16}}>
+              <div style={{...sf,fontSize:11,fontWeight:700,color:'#6366f1',textTransform:'uppercase',letterSpacing:.8,marginBottom:12}}>🎯 Perfil de Estudo</div>
+              <label style={{...lbl,marginTop:0}}>Objetivo principal *</label>
+              <select value={intencaoUso} onChange={e=>setIntencaoUso(e.target.value)} style={{...inp,appearance:'none'}}>
+                {intencoes.map(i=><option key={i.v} value={i.v}>{i.l}</option>)}
+              </select>
+              <label style={lbl}>Curso / Área</label>
+              <input type="text" placeholder="Ex: Direito, Administração, Medicina..." value={cursoArea} onChange={e=>setCursoArea(e.target.value)} style={inp}/>
+              <label style={lbl}>Meta ou objetivo</label>
+              <input type="text" placeholder="Ex: Passar na OAB em 6 meses" value={objetivo} onChange={e=>setObjetivo(e.target.value)} style={inp}/>
+              <label style={lbl}>Data da prova (se souber)</label>
+              <input type="date" value={dataProva} onChange={e=>setDataProva(e.target.value)} style={inp}/>
+            </div>
+
+            <button type="submit" disabled={load}
+              style={{display:'block',width:'100%',background:'linear-gradient(135deg,#059669,#047857)',color:'white',border:'none',borderRadius:12,padding:14,fontSize:15,fontWeight:700,cursor:load?'not-allowed':'pointer',...sf,opacity:load?.6:1}}>
+              {load?'Enviando cadastro...':'✨ Enviar cadastro'}
+            </button>
+            <p style={{textAlign:'center',marginTop:12,color:'#94a3b8',fontSize:11,...sf}}>
+              Após o cadastro, aguarde a aprovação do administrador para acessar o sistema.
+            </p>
+            <p style={{textAlign:'center',marginTop:8,color:'#94a3b8',fontSize:12,...sf}}>
+              Já tem conta? <button type="button" onClick={()=>setTab('login')} style={{background:'none',border:'none',color:'#6366f1',fontWeight:700,cursor:'pointer',fontSize:12,...sf}}>Entrar</button>
+            </p>
+          </form>
+        )}
+        <p style={{textAlign:'center',marginTop:16,color:'#cbd5e1',fontSize:11,...sf}}>🔒 Dados seguros · Cada usuário tem seu próprio progresso</p>
+      </div>
+    </div>
+  );
+}
+
+// ── App com Calendário e Botão Iniciar ─────────────────────────
+// Patch: adicionar "calendario" ao NAV e aba do calendário ao App
+const OriginalApp = React.memo(App);
+
+function AppComCalendario({user, onLogout}) {
+  // Estado extra para calendário e iniciar cronograma
+  const [abaExtra, setAbaExtra] = React.useState(null);
+  const [mostrarIniciar, setMostrarIniciar] = React.useState(false);
+  const [presetSel, setPresetSel] = React.useState(null);
+  const [horasDia, setHorasDia] = React.useState(2);
+  const [diasAtivos, setDiasAtivos] = React.useState([1,2,3,4,5,6]);
+  const [salvando, setSalvando] = React.useState(false);
+  const [savedMsg, setSavedMsg] = React.useState('');
+
+  // Ler dados do app para o calendário
+  const [active2, setActive2] = React.useState([]);
+  const [disponib2, setDisponib2] = React.useState({seg:2,ter:2,qua:2,qui:2,sex:2,sab:3,dom:0});
+  const [doneE2, setDoneE2] = React.useState({});
+  const [doneEx2, setDoneEx2] = React.useState({});
+  const [doneR2, setDoneR2] = React.useState({});
+  const [log2, setLog2] = React.useState([]);
+  const [dataInicio2, setDataInicio2] = React.useState(null);
+  const [dataFim2, setDataFim2] = React.useState(null);
+
+  React.useEffect(()=>{
+    // Ler dados do storage para o calendário
+    const load=async()=>{
+      try{
+        const r1=await window.storage.get('js6_e'); if(r1)try{setDoneE2(JSON.parse(r1.value));}catch{}
+        const r2=await window.storage.get('js6_ex'); if(r2)try{setDoneEx2(JSON.parse(r2.value));}catch{}
+        const r3=await window.storage.get('js6_log'); if(r3)try{setLog2(JSON.parse(r3.value));}catch{}
+        const r4=await window.storage.get('js6_disp'); if(r4)try{setDisponib2(JSON.parse(r4.value));}catch{}
+        const r5r=await window.storage.get('js6_r'); if(r5r)try{setDoneR2(JSON.parse(r5r.value));}catch{}
+        const rcfg=await window.storage.get('mapa_config');
+        if(rcfg){
+          try{
+            const cfg=JSON.parse(rcfg.value);
+            if(cfg.data_inicio_cronograma) setDataInicio2(cfg.data_inicio_cronograma);
+            if(cfg.data_fim_cronograma)    setDataFim2(cfg.data_fim_cronograma);
+          }catch{}
+        }
+        const r5=await window.storage.get('js6_sel');
+        if(r5){
+          const ids=new Set(JSON.parse(r5.value));
+          // EDITAL está global
+          if(typeof EDITAL !== 'undefined') setActive2(EDITAL.filter(d=>ids.has(d.id)));
+        } else {
+          if(typeof EDITAL !== 'undefined') setActive2(EDITAL);
+        }
+      }catch(e){}
+    };
+    load();
+    const interval=setInterval(load,5000); // Atualiza a cada 5s
+    return()=>clearInterval(interval);
+  },[]);
+
+  const horasSemana = diasAtivos.length * horasDia;
+  const DIAS_L = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+  const DIAS_K = ["dom","seg","ter","qua","qui","sex","sab"];
+
+  const salvarCronograma = async () => {
+    if(!presetSel){return;}
+    setSalvando(true);
+    const disponib={};
+    DIAS_K.forEach((d,i)=>{disponib[d]=diasAtivos.includes(i)?horasDia:0;});
+    await window.storage.set('js6_sel', JSON.stringify(presetSel.ids));
+    await window.storage.set('js6_name', JSON.stringify(presetSel.label));
+    await window.storage.set('js6_disp', JSON.stringify(disponib));
+    // Salvar config centralizado também
+    const hoje = new Date();
+    const dataInicioSave = hoje.toISOString().split("T")[0];
+    // Calcular prazo com base nas horas disponíveis
+    const totalH = presetSel.ids.reduce((acc, id)=>{
+      const disc = typeof EDITAL !== 'undefined' ? EDITAL.find(d=>d.id===id) : null;
+      return acc + (disc ? disc.topicos.reduce((a,t)=>a+t.e+t.ex+t.r,0) : 0);
+    }, 0);
+    const hSem = diasAtivos.length * horasDia;
+    const diasEstimados = hSem > 0 ? Math.ceil(totalH / hSem * 7) : 365;
+    const dtFimSave = new Date(hoje); dtFimSave.setDate(hoje.getDate() + diasEstimados);
+    const dataFimSave = dtFimSave.toISOString().split("T")[0];
+    setDataInicio2(dataInicioSave);
+    setDataFim2(dataFimSave);
+    await window.storage.set('mapa_config', JSON.stringify({
+      materias:presetSel.ids, planName:presetSel.label, disponib,
+      data_inicio_cronograma: dataInicioSave,
+      data_fim_cronograma:    dataFimSave,
+      dias_restantes:         diasEstimados,
+      atualizado_em:          new Date().toISOString()
+    }));
+    setDisponib2(disponib);
+    setSalvando(false);
+    setSavedMsg('✅ Cronograma iniciado! Suas missões foram atualizadas.');
+    setTimeout(()=>setSavedMsg(''),4000);
+    setMostrarIniciar(false);
+  };
+
+  const email = user?.email||'';
+  const [nomeExibidoSidebar, setNomeExibidoSidebar] = React.useState('');
+
+  React.useEffect(()=>{
+    // Carregar nome do perfil do Supabase
+    (async()=>{
+      try{
+        const {data:prof} = await _sb.from("profiles").select("nome,nome_exibido").eq("id",user.id).maybeSingle();
+        if(prof) setNomeExibidoSidebar(prof.nome_exibido||prof.nome||email.split('@')[0]);
+        else setNomeExibidoSidebar(email.split('@')[0]);
+      }catch(e){ setNomeExibidoSidebar(email.split('@')[0]); }
+    })();
+  },[]);
+
+  if(abaExtra==="calendario"){
+    return(
+      <div style={{display:"flex",height:"100vh",overflow:"hidden",background:"#f5f0e8",fontFamily:"Georgia,serif"}}>
+        {/* Mini sidebar */}
+        <div style={{width:56,flexShrink:0,background:"#0f2744",display:"flex",flexDirection:"column",alignItems:"center",paddingTop:12,gap:4}}>
+          {[["🏠","dashboard"],["🎯","missoes"],["📅","calendario"],["📋","edital"],["🎨","personalizar"]].map(([icon,id])=>(
+            <button key={id} onClick={()=>{if(id==="calendario")return; setAbaExtra(null);}}
+              style={{background:id==="calendario"?"rgba(245,158,11,0.2)":"transparent",border:id==="calendario"?"2px solid #f59e0b":"none",borderRadius:8,padding:"8px",cursor:"pointer",fontSize:18,color:"white",width:44,height:44,display:"flex",alignItems:"center",justifyContent:"center"}}>
+              {icon}
+            </button>
+          ))}
+          <div style={{flex:1}}/>
+          <button onClick={onLogout} style={{background:"transparent",border:"none",padding:8,cursor:"pointer",fontSize:16,color:"#fca5a5",marginBottom:12}}>🚪</button>
+        </div>
+        {/* Calendário */}
+        <div style={{flex:1,overflow:"auto"}}>
+          <CalendarioMissoes
+            active={active2} disponib={disponib2}
+            doneE={doneE2} doneEx={doneEx2} studyLog={log2}
+            gerarMissoesDia={(offset=0) => gerarPlanoDeEstudos(active2, disponib2, doneE2, doneEx2, doneR2, offset)}
+            dataInicio={dataInicio2||(new Date()).toISOString().split("T")[0]}
+            dataFim={dataFim2||null}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  return(
+    <div style={{position:'relative',height:'100vh',overflow:'hidden'}}>
+      <OriginalApp/>
+
+      {/* Botão sair — área de perfil limpa */}
+      <div style={{position:'fixed',bottom:0,left:0,width:232,zIndex:9999,background:'rgba(8,13,26,0.98)',borderTop:'1px solid rgba(255,255,255,0.06)',padding:'10px 14px',display:'flex',alignItems:'center',gap:10}}>
+        <div style={{width:34,height:34,borderRadius:'50%',background:'linear-gradient(135deg,#6366f1,#8b5cf6)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:15,fontWeight:800,color:'white',flexShrink:0}}>
+          {(nomeExibidoSidebar||email||'?')[0].toUpperCase()}
+        </div>
+        <div style={{flex:1,overflow:'hidden',cursor:'pointer'}} onClick={()=>{}}>
+          <div style={{fontFamily:'sans-serif',fontSize:12,fontWeight:700,color:'white',textOverflow:'ellipsis',overflow:'hidden',whiteSpace:'nowrap'}}>{nomeExibidoSidebar||email?.split('@')[0]}</div>
+          <div style={{fontFamily:'sans-serif',fontSize:10,color:'#475569',textOverflow:'ellipsis',overflow:'hidden',whiteSpace:'nowrap'}}>{email}</div>
+        </div>
+        <button onClick={onLogout} title="Sair" style={{background:'rgba(239,68,68,0.12)',border:'1px solid rgba(252,165,165,0.15)',borderRadius:7,padding:'5px 8px',fontSize:13,color:'#fca5a5',cursor:'pointer',flexShrink:0}}>
+          🚪
+        </button>
+      </div>
+
+      {/* Modal INICIAR CRONOGRAMA */}
+      {mostrarIniciar&&(
+        <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.7)",zIndex:99999,display:"flex",alignItems:"center",justifyContent:"center",padding:16,overflowY:"auto"}}>
+          <div style={{background:"white",borderRadius:24,padding:28,maxWidth:500,width:"100%",maxHeight:"90vh",overflowY:"auto",boxShadow:"0 24px 80px rgba(0,0,0,0.4)"}}>
+            <div style={{textAlign:"center",marginBottom:20}}>
+              <div style={{fontSize:48}}>🚀</div>
+              <h2 style={{fontFamily:"sans-serif",fontWeight:800,color:"#0f2744",fontSize:22,margin:"8px 0 4px"}}>Iniciar Cronograma</h2>
+              <p style={{fontFamily:"sans-serif",color:"#64748b",fontSize:13,margin:0}}>Configure seu plano de estudos personalizado</p>
+            </div>
+
+            {savedMsg&&<div style={{background:"#d1fae5",border:"2px solid #10b981",borderRadius:10,padding:"10px 14px",textAlign:"center",fontFamily:"sans-serif",fontSize:13,color:"#065f46",marginBottom:16}}>{savedMsg}</div>}
+
+            <p style={{fontFamily:"sans-serif",fontWeight:700,fontSize:14,color:"#1e293b",marginBottom:10}}>Qual é seu objetivo?</p>
+            <div style={{display:"flex",flexDirection:"column",gap:8,marginBottom:20}}>
+              {PRESETS_OPTS.map(p=>(
+                <button key={p.id} onClick={()=>setPresetSel(p)}
+                  style={{border:presetSel?.id===p.id?"2px solid #0f2744":"2px solid #e2e8f0",borderRadius:12,padding:"12px 16px",background:presetSel?.id===p.id?"#eff6ff":"white",cursor:"pointer",display:"flex",alignItems:"center",gap:12,textAlign:"left"}}>
+                  <span style={{fontSize:24}}>{p.icon}</span>
+                  <span style={{fontFamily:"sans-serif",fontWeight:600,color:"#1e293b",fontSize:14}}>{p.label}</span>
+                  {presetSel?.id===p.id&&<span style={{marginLeft:"auto",color:"#0f2744",fontWeight:700}}>✓</span>}
+                </button>
+              ))}
+            </div>
+
+            <p style={{fontFamily:"sans-serif",fontWeight:700,fontSize:14,color:"#1e293b",marginBottom:8}}>Horas de estudo por dia</p>
+            <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:16}}>
+              <input type="range" min={0.5} max={6} step={0.5} value={horasDia} onChange={e=>setHorasDia(Number(e.target.value))} style={{flex:1,accentColor:"#0f2744"}}/>
+              <span style={{fontFamily:"sans-serif",fontWeight:700,fontSize:22,color:"#0f2744",minWidth:40}}>{horasDia}h</span>
+            </div>
+
+            <p style={{fontFamily:"sans-serif",fontWeight:700,fontSize:14,color:"#1e293b",marginBottom:8}}>Dias que você estuda</p>
+            <div style={{display:"flex",gap:8,marginBottom:20,flexWrap:"wrap"}}>
+              {DIAS_L.map((d,i)=>(
+                <button key={i} onClick={()=>setDiasAtivos(prev=>prev.includes(i)?prev.filter(x=>x!==i):[...prev,i])}
+                  style={{border:"2px solid",borderColor:diasAtivos.includes(i)?"#0f2744":"#e2e8f0",borderRadius:8,padding:"8px 12px",background:diasAtivos.includes(i)?"#0f2744":"white",color:diasAtivos.includes(i)?"white":"#94a3b8",fontFamily:"sans-serif",fontWeight:700,fontSize:13,cursor:"pointer"}}>
+                  {d}
+                </button>
+              ))}
+            </div>
+
+            {horasSemana>0&&presetSel&&(
+              <div style={{background:"#f0f9ff",borderRadius:12,padding:"12px 16px",marginBottom:20,display:"flex",justifyContent:"space-around",textAlign:"center"}}>
+                <div><div style={{fontFamily:"sans-serif",fontSize:11,color:"#94a3b8"}}>Horas/semana</div><div style={{fontFamily:"sans-serif",fontWeight:700,fontSize:20,color:"#0f2744"}}>{horasSemana}h</div></div>
+                <div><div style={{fontFamily:"sans-serif",fontSize:11,color:"#94a3b8"}}>Dias ativos</div><div style={{fontFamily:"sans-serif",fontWeight:700,fontSize:20,color:"#0f2744"}}>{diasAtivos.length}</div></div>
+              </div>
+            )}
+
+            <div style={{display:"flex",gap:10}}>
+              <button onClick={()=>setMostrarIniciar(false)} style={{fontFamily:"sans-serif",padding:"12px 20px",borderRadius:10,border:"1px solid #e2e8f0",background:"white",color:"#64748b",cursor:"pointer",fontSize:14}}>
+                Cancelar
+              </button>
+              <button onClick={salvarCronograma} disabled={!presetSel||horasSemana===0||salvando}
+                style={{fontFamily:"sans-serif",flex:1,background:presetSel&&horasSemana>0?"#0f2744":"#cbd5e1",color:"white",border:"none",borderRadius:12,padding:14,fontSize:15,fontWeight:700,cursor:presetSel&&horasSemana>0?"pointer":"not-allowed"}}>
+                {salvando?"Salvando...":"🚀 Iniciar meu cronograma!"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Root() {
+  const [user,setUser]=React.useState(null);
+  const [checking,setChecking]=React.useState(true);
+  React.useEffect(()=>{
+    _sb.auth.getSession().then(({data:{session}})=>{setUser(session?.user??null);setChecking(false);}).catch(()=>setChecking(false));
+    const {data:{subscription}}=_sb.auth.onAuthStateChange((_,session)=>{
+      setUser(prev=>{const n=session?.user??null;return prev?.id===n?.id?prev:n;});
+    });
+    return()=>subscription.unsubscribe();
+  },[]);
+  const logout=React.useCallback(async()=>{await _sb.auth.signOut();setUser(null);},[]);
+  if(checking)return(
+    <div style={{minHeight:'100vh',background:'#0f2744',display:'flex',alignItems:'center',justifyContent:'center'}}>
+      <div style={{color:'white',textAlign:'center',fontFamily:'sans-serif'}}>
+        <div style={{fontSize:48,marginBottom:12}}>⚖️</div>
+        <p style={{color:'#93c5fd'}}>Carregando...</p>
+      </div>
+    </div>
+  );
+  if(!user)return <Login onLogin={()=>_sb.auth.getSession().then(({data:{session}})=>setUser(session?.user??null))}/>;
+  return <AppComCalendario user={user} onLogout={logout}/>;
+}
+
+
+class ErrorBoundary extends React.Component {
+  constructor(props){ super(props); this.state={hasError:false,error:null}; }
+  static getDerivedStateFromError(error){ return {hasError:true, error}; }
+  componentDidCatch(error,info){ console.error("React error:", error, info); }
+  render(){
+    if(this.state.hasError){
+      return React.createElement("div", {
+        style:{minHeight:"100vh",background:"#0f172a",display:"flex",alignItems:"center",justifyContent:"center",padding:20}
+      }, React.createElement("div", {
+        style:{background:"white",borderRadius:20,padding:32,maxWidth:480,textAlign:"center",boxShadow:"0 24px 60px rgba(0,0,0,0.4)"}
+      }, 
+        React.createElement("div", {style:{fontSize:40,marginBottom:12}}, "⚠️"),
+        React.createElement("h2", {style:{fontFamily:"sans-serif",fontWeight:700,color:"#0f172a",marginBottom:8}}, "Erro no sistema"),
+        React.createElement("p", {style:{fontFamily:"sans-serif",color:"#64748b",fontSize:13,marginBottom:16}}, 
+          this.state.error?.message || "Ocorreu um erro. Tente recarregar a página."
+        ),
+        React.createElement("button", {
+          onClick:()=>window.location.reload(),
+          style:{background:"#6366f1",color:"white",border:"none",borderRadius:10,padding:"12px 24px",fontFamily:"sans-serif",fontWeight:700,cursor:"pointer"}
+        }, "🔄 Recarregar")
+      ));
+    }
+    return this.props.children;
+  }
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(ErrorBoundary,null,React.createElement(Root)));
+</script>
+</body>
+</html>
